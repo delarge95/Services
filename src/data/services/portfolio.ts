@@ -13,6 +13,8 @@
 import { SERVICES } from './catalogCore';
 import { links } from '../links';
 import { SHOWCASE_PIECES } from './caseStudies';
+import { modelWorks } from './modelSlots';
+import type { SlotId } from './modelSlots';
 
 export type Txt = readonly [es: string, en: string];
 export const tx = (t: Txt, lang: 'es' | 'en') => (lang === 'en' ? t[1] : t[0]);
@@ -66,7 +68,7 @@ export type WorkAction =
 export interface WorkItem {
   id: string;
   /** Tamaño en la retícula de 6 columnas. */
-  span: 'wide' | 'tall' | 'std' | 'strip';
+  span: 'wide' | 'tall' | 'std' | 'half' | 'strip';
   img: string;
   /** Captura con la interfaz en inglés, si la imagen lleva texto. */
   imgEn?: string;
@@ -78,7 +80,9 @@ export interface WorkItem {
   origin: Txt;
   cta: Txt;
   action: WorkAction;
-  detail?: { body: Txt[]; images: { src: string; srcEn?: string; alt: Txt }[]; stack: string[]; note?: Txt };
+  detail?: { body: Txt[]; images: { src: string; srcEn?: string; alt: Txt }[]; stack: string[]; note?: Txt;
+    /** Visor 3D en lugar de imágenes (modelSlots.ts). */ model?: SlotId;
+    /** Rama del cotizador para «Cotizar algo parecido»; sin ella, va al inicio del asistente. */ quote?: { rootChoice: string; subChoice: string; answers?: Record<string, string | number | boolean> } };
 }
 
 const N = SERVICES.length;
@@ -145,6 +149,7 @@ export const WORKS: readonly WorkItem[] = [
     origin: ['Demo propia', 'Own demo'],
     cta: ['Probarlo', 'Try it'],
   },
+  ...modelWorks(),
   {
     id: 'juego', span: 'strip', img: `${B}minijuego.webp`,
     alt: ['Minijuego: el dron vuela entre obstáculos y recoge herramientas', 'Minigame: the drone flies between obstacles and collects tools'],
@@ -186,6 +191,8 @@ export function validateWork(w: WorkItem): string[] {
   const all: Txt[] = [w.alt, w.tag, w.title, w.desc, w.origin, w.cta, ...(w.detail?.body ?? []), ...(w.detail?.images.map((i) => i.alt) ?? [])];
   if (all.some((t) => t.length !== 2 || t.some((s) => !s.trim()))) p.push(`${w.id}: falta texto ES o EN`);
   if (w.action.kind === 'case' && !w.detail) p.push(`${w.id}: una ficha necesita detail`);
+  if (w.detail && !w.detail.model && !w.detail.images.length) p.push(`${w.id}: la ficha necesita un modelo o imágenes`);
+  if (w.detail?.model && !/generad|AI-generated/i.test(w.origin.join(' '))) p.push(`${w.id}: un modelo generado con IA se rotula como tal`);
   if (all.some((t) => t.some((s) => /caso real|real case|nuestro cliente|our client\b/i.test(s)))) p.push(`${w.id}: un proyecto propio no se presenta como de cliente`);
   return p;
 }

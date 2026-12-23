@@ -5,6 +5,8 @@ import { ABOUT, TWINSIGHT, TWINSIGHT_LINKS, WORKS, validateWork } from '../portf
 import { LAUNCH_END_ISO, launchActive } from '../rateCard';
 import { ROOT_OPTIONS } from '../decisionTree';
 import { BRAND } from '../branding';
+import { MODELOS, modelUrl, modelWorks } from '../modelSlots';
+import type { ModelInfo } from '../modelSlots';
 import { isAboutWork } from '../../../lib/services/chat/portfolioTool';
 import { basicReply } from '../../../lib/services/chat/basicAssistant';
 
@@ -28,6 +30,22 @@ describe('portafolio de la portada', () => {
     expect(TWINSIGHT_LINKS.landing).toBe(BRAND.prototypeUrl);
     for (const f of TWINSIGHT.facts) { expect(f.source).toMatch(/^[LICP]$/); expect(f.label.every((t) => t.trim())).toBe(true); }
     for (const t of [ABOUT.lead, ABOUT.body, ...ABOUT.timeline.map((x) => x.what)]) expect(t.every((s) => s.trim())).toBe(true);
+  });
+});
+
+describe('modelos 3D: huecos listos para Tripo o Meshy', () => {
+  const m = (parts: ModelInfo['parts']): ModelInfo => ({ file: 'models/x.glb', poster: 'portafolio/x.webp', tris: 50000, trisOrigen: 400000, bytes: 1e6, parts, herramienta: 'Tripo' });
+  it('sin archivo no hay tarjeta; con él, la ficha es válida y declara que es generado con IA', () => {
+    expect(modelWorks({ audifonos: null, bomba: null })).toEqual([]);
+    for (const parts of [[], [['Motor', 'Motor'], ['Base', 'Base'], ['Eje', 'Shaft']]] as ModelInfo['parts'][]) {
+      const w = modelWorks({ audifonos: m(parts), bomba: m(parts) });
+      expect(w.flatMap(validateWork)).toEqual([]); expect(w.map((x) => x.span)).toEqual(['half', 'half']);
+      expect(w.every((x) => /Tripo/.test(x.detail!.note![0]))).toBe(true);
+    }
+    expect(modelWorks({ audifonos: null, bomba: m([]) })[0].span).toBe('strip');
+  });
+  it('los modelos incluidos existen y cumplen el presupuesto', () => {
+    for (const i of Object.values(MODELOS)) if (i) { expect(existsSync(pub(modelUrl(i).file))).toBe(true); expect(existsSync(pub(modelUrl(i).poster))).toBe(true); expect(i.bytes).toBeLessThan(3 * 1048576); expect(i.tris).toBeLessThanOrEqual(61000); }
   });
 });
 

@@ -4,10 +4,12 @@
  * (`WORKS`, con validador y test): añadir una pieza = añadir un dato. Cada tarjeta abre su ficha (diálogo) o su rama
  * del cotizador ya configurada, con el evento `cx-open-quote`.
  */
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { WORKS, tx } from '../../data/services/portfolio';
 import type { WorkItem } from '../../data/services/portfolio';
 import './portfolio.css';
+
+const ModelViewer = lazy(() => import('./ModelViewer'));   // three.js solo llega al abrir una ficha con modelo
 
 type Lang = 'es' | 'en';
 
@@ -19,11 +21,12 @@ function WorkDialog({ w, lang, onClose }: { w: WorkItem; lang: Lang; onClose: ()
   const d = w.detail!;
   const img = d.images[k];
   return (
-    <dialog ref={ref} className="pf-dialog" aria-labelledby="pf-d-h" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
+    <dialog ref={ref} className={`pf-dialog${d.model ? ' model' : ''}`} aria-labelledby="pf-d-h" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
       <div className="pf-d-in">
         <button type="button" className="pf-close" aria-label={en ? 'Close' : 'Cerrar'} onClick={() => ref.current?.close()}>×</button>
         <div className="pf-d-media">
-          <img src={(en && img.srcEn) || img.src} alt={tx(img.alt, lang)} />
+          {d.model ? <Suspense fallback={<div className="mv-stage"><img src={w.img} alt={tx(w.alt, lang)} /></div>}><ModelViewer id={d.model} alt={tx(w.alt, lang)} lang={lang} /></Suspense>
+            : <img src={(en && img.srcEn) || img.src} alt={tx(img.alt, lang)} />}
           {d.images.length > 1 && <div className="pf-thumbs">
             {d.images.map((im, n) => <button key={im.src} type="button" aria-pressed={n === k} aria-label={tx(im.alt, lang)} onClick={() => setK(n)}><img src={im.src} alt="" loading="lazy" /></button>)}
           </div>}
@@ -34,7 +37,7 @@ function WorkDialog({ w, lang, onClose }: { w: WorkItem; lang: Lang; onClose: ()
           {d.body.map((b) => <p key={b[0]}>{tx(b, lang)}</p>)}
           <p className="pf-stack">{d.stack.join(' · ')}</p>
           <p className="pf-note">{tx(d.note ?? w.origin, lang)}</p>
-          <button type="button" className="pf-btn pri" onClick={() => { ref.current?.close(); document.querySelector('#cx-goals')?.scrollIntoView({ behavior: 'smooth' }); }}>{en ? 'Quote something like this' : 'Cotizar algo parecido'}</button>
+          <button type="button" className="pf-btn pri" onClick={() => { ref.current?.close(); if (d.quote) window.dispatchEvent(new CustomEvent('cx-open-quote', { detail: { kind: 'wizard', answers: {}, ...d.quote } })); else document.querySelector('#cx-goals')?.scrollIntoView({ behavior: 'smooth' }); }}>{en ? 'Quote something like this' : 'Cotizar algo parecido'}</button>
         </div>
       </div>
     </dialog>

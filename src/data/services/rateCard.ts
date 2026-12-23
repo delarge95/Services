@@ -70,6 +70,6 @@ export const LAUNCH_DISCOUNT = { pctMin: 20, pctMax: 40, defaultPct: 25, get act
 
 /** TRM oficial (Banco de la República vía dolar.wilkinsonpc.com.co/2026-09-30). Solo para
  *  equivalencias informativas: los precios USD NO se derivan de la TRM (mercado propio). */
-export const TRM_REFERENCIA = { usdCop: 3472.70, fecha: '2026-12-23' };   // Superfinanciera (datos.gov.co 32sa-8pi3), vigente el 23-dic-2026; antes 3182,99 (2026-11-03) y 3341,23 (2026-09-30)
+export const TRM_REFERENCIA = { usdCop: 3472.7, fecha: '2026-12-23' };   // Superfinanciera (datos.gov.co 32sa-8pi3), vigente el 23-dic-2026; antes 3182,99 (2026-11-03) y 3341,23 (2026-09-30)
 
 export const LAUNCH_PROGRAM = { id: 'primeros-clientes', get activo() { return launchActive(); }, alcanceEs: `Primeros 5 proyectos o ${LAUNCH_END_ISO}.` };
