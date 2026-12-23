@@ -62,10 +62,14 @@ export function getRateCard(currency: Currency): RateCardDef {
   };
 }
 
-export const LAUNCH_DISCOUNT = { pctMin: 20, pctMax: 40, defaultPct: 25, activo: true, alcanceEs: 'Primeros 5 proyectos o hasta 2026-12-31.' };
+/** Último día (inclusive, hora de Colombia) del precio de lanzamiento. PRORROGAR = cambiar solo esta fecha. */
+export const LAUNCH_END_ISO = '2026-12-31';
+/** ¿Sigue vigente? Vence solo al terminar ese día en Bogotá (UTC−5): la oferta no puede seguir aplicándose caducada. */
+export const launchActive = (now: number = Date.now(), endIso: string = LAUNCH_END_ISO): boolean => now <= Date.parse(`${endIso}T23:59:59.999-05:00`);
+export const LAUNCH_DISCOUNT = { pctMin: 20, pctMax: 40, defaultPct: 25, get activo() { return launchActive(); }, alcanceEs: `Primeros 5 proyectos o hasta ${LAUNCH_END_ISO}.` };
 
 /** TRM oficial (Banco de la República vía dolar.wilkinsonpc.com.co/2026-09-30). Solo para
  *  equivalencias informativas: los precios USD NO se derivan de la TRM (mercado propio). */
-export const TRM_REFERENCIA = { usdCop: 3182.99, fecha: '2026-11-03' };   // ciclo 46: Superfinanciera (datos.gov.co 32sa-8pi3), vigencia 31-oct → 3-nov-2026; la anterior era 3341,23 (2026-09-30)
+export const TRM_REFERENCIA = { usdCop: 3472.70, fecha: '2026-12-23' };   // Superfinanciera (datos.gov.co 32sa-8pi3), vigente el 23-dic-2026; antes 3182,99 (2026-11-03) y 3341,23 (2026-09-30)
 
-export const LAUNCH_PROGRAM = { id: 'primeros-clientes', activo: true, alcanceEs: 'Primeros 5 proyectos o 2026-12-31.' };
+export const LAUNCH_PROGRAM = { id: 'primeros-clientes', get activo() { return launchActive(); }, alcanceEs: `Primeros 5 proyectos o ${LAUNCH_END_ISO}.` };

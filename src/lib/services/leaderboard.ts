@@ -5,9 +5,13 @@
  * lo dice. Nunca bloquea el juego.
  */
 import { CHAT_ENDPOINT } from '../../data/services/chatConfig';
-import { withSeeds } from './leaderboardSeeds';
+import { isDemoEntry, markDemo, withSeeds } from './leaderboardSeeds';
 
-export interface LbEntry { id?: string; name: string; company?: string; score: number; at?: string }
+/** `demo`: entrada de demostración (sembrada o del autor); la UI la rotula «demo». Opcional: retrocompatible. */
+export interface LbEntry { id?: string; name: string; company?: string; score: number; at?: string; demo?: boolean }
+export { isDemoEntry };
+/** Cuántas entradas de demostración hay en una lista (la UI muestra la nota aclaratoria solo si > 0). */
+export const countDemo = (list: LbEntry[]): number => list.filter(isDemoEntry).length;
 export interface LbState { mode: 'global' | 'local'; scores: LbEntry[]; total: number }
 
 const API = CHAT_ENDPOINT ? CHAT_ENDPOINT.replace(/\/chat\/?$/, '') + '/scores' : '';
@@ -24,7 +28,7 @@ export async function fetchTop(): Promise<LbState> {
   if (API) {
     try {
       const r = await fetch(API, { signal: AbortSignal.timeout(6000) });
-      if (r.ok) { const d = await r.json() as { scores: LbEntry[]; total: number }; return { mode: 'global', scores: d.scores, total: d.total }; }
+      if (r.ok) { const d = await r.json() as { scores: LbEntry[]; total: number }; return { mode: 'global', scores: d.scores.map(markDemo), total: d.total }; }
     } catch { /* cae a local */ }
   }
   const l = withSeeds(readLocal());
@@ -36,7 +40,7 @@ export async function submitScore(e: { name: string; company?: string; score: nu
     try {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e), signal: AbortSignal.timeout(6000) });
       const d = await r.json() as { scores?: LbEntry[]; total?: number; rank?: number; error?: string };
-      if (r.ok && d.scores) return { mode: 'global', scores: d.scores, total: d.total ?? d.scores.length, rank: d.rank };
+      if (r.ok && d.scores) return { mode: 'global', scores: d.scores.map(markDemo), total: d.total ?? d.scores.length, rank: d.rank };
       if (r.status === 422 || r.status === 429) return { ...(await fetchTop()), error: d.error };
     } catch { /* cae a local */ }
   }

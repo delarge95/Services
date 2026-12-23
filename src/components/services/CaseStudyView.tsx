@@ -1,10 +1,14 @@
 /**
- * CaseStudyView.tsx — Caso real interactivo dentro del cotizador (ciclo 27).
+ * CaseStudyView.tsx — Caso propio interactivo dentro del cotizador (ciclo 27; WP5 2026-11-15).
  * Pestañas: Proceso (pasos con imagen, avance automático, teclado) · En acción (videos
- * en bucle que solo se reproducen visibles) · Datos (cifras defendibles). Enlace al visor
- * en vivo. Datos en src/data/services/caseStudies.ts.
+ * en bucle que solo se reproducen visibles) · Datos (cifras defendibles). Enlace al prototipo
+ * funcional. Datos en src/data/services/caseStudies.ts.
+ * WP5: el rótulo ya no dice «caso real» (son proyectos propios/de grado): sale de `origin`/`evidence`.
+ * Pestañas accesibles: tablist/tab/tabpanel enlazados, flechas/Home/End, foco visible.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { caseContext, caseKicker, nextTabIndex } from '../../data/services/caseStudies';
 import type { CaseStudy } from '../../data/services/caseStudies';
 import { TwinsightDeck } from './twinsight/TwinsightDeck';
 
@@ -49,9 +53,23 @@ export function CaseStudyView({ cs: csEs, lang = 'es' }: { cs: CaseStudy; lang?:
   }, [tab, n, hold]);
   const pick = (i: number) => { setStep(i); setHold(Date.now() + 9000); };
   const L = lang === 'en'
-    ? { kicker: 'Real case', steps: 'Process', videos: 'In action', facts: 'Data', live: 'Open the live viewer', of: 'of' }
-    : { kicker: 'Caso real', steps: 'Proceso', videos: 'En acción', facts: 'Datos', live: 'Abrir el visor en vivo', of: 'de' };
+    ? { kicker: caseKicker(cs, 'en'), steps: 'Process', videos: 'In action', facts: 'Data', live: 'Open the working prototype', of: 'of', tabsLbl: 'Case sections' }
+    : { kicker: caseKicker(cs, 'es'), steps: 'Proceso', videos: 'En acción', facts: 'Datos', live: 'Abrir el prototipo funcional', of: 'de', tabsLbl: 'Secciones del caso' };
   const cur = cs.steps?.[step];
+  const uid = useId();
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const tabId = (t: Tab) => `${uid}-tab-${t}`;
+  const panelId = (t: Tab) => `${uid}-panel-${t}`;
+  const hasTabs = tabs.length > 1;
+  const panelProps = (t: Tab) => hasTabs ? { role: 'tabpanel', id: panelId(t), 'aria-labelledby': tabId(t), tabIndex: 0 } : {};
+  const onTabKey = (ev: KeyboardEvent) => {
+    const i = Math.max(0, tabs.indexOf(tab as Tab));
+    const j = nextTabIndex(ev.key, i, tabs.length);
+    if (j === null) return;
+    ev.preventDefault();
+    setTab(tabs[j]);
+    tabRefs.current[tabs[j]]?.focus();
+  };
   return (
     <section data-snap data-snap-offset="70" className="cs-card cx-wide" aria-label={`${L.kicker}: ${cs.title}`}>
       <style>{`
@@ -60,6 +78,8 @@ export function CaseStudyView({ cs: csEs, lang = 'es' }: { cs: CaseStudy; lang?:
         .cs-kicker::before { content: ''; width: 6px; height: 6px; background: var(--cx-accent); transform: rotate(45deg); }
         .cs-card h3 { margin: 6px 0 4px; font-size: 19px; color: var(--cx-text); }
         .cs-sub { margin: 0 0 12px; font-size: 13px; color: var(--cx-muted); line-height: 1.5; }
+        .cs-ctx { margin: -6px 0 12px; font-size: 12px; color: var(--cx-muted); line-height: 1.45; }
+        .cs-tab:focus-visible, .cs-step:focus-visible, .cs-foot a:focus-visible, .cs-card [role='tabpanel']:focus-visible { outline: 2px solid var(--cx-accent); outline-offset: 2px; }
         .cs-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
         .cs-tab { font: 600 12.5px var(--cx-sans, system-ui); padding: 6px 12px; border-radius: 999px; cursor: pointer; border: 1px solid var(--cx-border-strong); background: transparent; color: var(--cx-muted); transition: all .2s; }
         .cs-tab[aria-selected='true'] { background: var(--cx-accent); border-color: var(--cx-accent); color: var(--cx-on-accent); }
@@ -90,14 +110,17 @@ export function CaseStudyView({ cs: csEs, lang = 'es' }: { cs: CaseStudy; lang?:
       <span className="cs-kicker">{L.kicker}</span>
       <h3>{cs.title}</h3>
       <p className="cs-sub">{cs.subtitle}</p>
-      {tabs.length > 1 && (
-        <div className="cs-tabs" role="tablist">
-          {tabs.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className="cs-tab" onClick={() => setTab(t)}>{L[t]}</button>)}
+      <p className="cs-ctx">{caseContext(cs, lang)}</p>
+      {hasTabs && (
+        <div className="cs-tabs" role="tablist" aria-label={L.tabsLbl} onKeyDown={onTabKey}>
+          {tabs.map((t) => (
+            <button key={t} ref={(el) => { tabRefs.current[t] = el; }} type="button" role="tab" id={tabId(t)} aria-selected={tab === t} aria-controls={panelId(t)} tabIndex={tab === t ? 0 : -1} className="cs-tab" onClick={() => setTab(t)}>{L[t]}</button>
+          ))}
         </div>
       )}
       {cs.deck && <TwinsightDeck lang={lang} liveUrl={cs.liveUrl} />}
       {tab === 'steps' && cur && (
-        <div role="tabpanel">
+        <div {...panelProps('steps')}>
           <div className="cs-stage"><img key={cur.img} src={cur.img} alt={cur.title} loading="lazy" /></div>
           <p className="cs-caption"><strong>{step + 1} {L.of} {n} · {cur.title}.</strong> {cur.text}</p>
           <div className="cs-steps" onKeyDown={(e) => { if (e.key === 'ArrowRight') pick((step + 1) % n); if (e.key === 'ArrowLeft') pick((step - 1 + n) % n); }}>
@@ -109,8 +132,8 @@ export function CaseStudyView({ cs: csEs, lang = 'es' }: { cs: CaseStudy; lang?:
           </div>
         </div>
       )}
-      {tab === 'videos' && <div role="tabpanel" className="cs-videos">{cs.videos!.map((vd) => <LoopVideo key={vd.src} {...vd} />)}</div>}
-      {tab === 'facts' && <div role="tabpanel" className="cs-facts">{cs.facts!.map((f) => <div key={f.label} className="cs-fact"><strong>{f.value}</strong><span>{f.label}</span></div>)}</div>}
+      {tab === 'videos' && <div {...panelProps('videos')} className="cs-videos">{cs.videos!.map((vd) => <LoopVideo key={vd.src} {...vd} />)}</div>}
+      {tab === 'facts' && <div {...panelProps('facts')} className="cs-facts">{cs.facts!.map((f) => <div key={f.label} className="cs-fact"><strong>{f.value}</strong><span>{f.label}</span></div>)}</div>}
       <div className="cs-foot">
         {cs.liveUrl ? <a href={cs.liveUrl} target="_blank" rel="noopener noreferrer">{L.live} ↗</a> : <span />}
         <small>{cs.source}</small>

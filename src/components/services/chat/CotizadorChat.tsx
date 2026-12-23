@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react'; // `React` explícito: los tests (vitest) usan el runtime JSX clásico
 import { MessageCircle } from 'lucide-react';
 import { CONTACT_EMAIL } from '../../../lib/services/share';
+import { BRAND } from '../../../data/services/branding';
+import { parseChatText, stripChatMarkdown } from '../../../lib/services/chat/markdownLite';
+import type { Inline } from '../../../lib/services/chat/markdownLite';
 import { quickRepliesFor } from '../../../lib/services/chat/chatIntents';
 import type { ChatContext } from '../../../lib/services/chat/chatIntents';
 import { basicReply } from '../../../lib/services/chat/basicAssistant';
@@ -8,6 +11,21 @@ import type { OpenQuoteAction } from '../../../lib/services/chat/deepLink';
 import { openInCotizador } from '../../../lib/services/chat/deepLink';
 import { CHAT_ENDPOINT, CHAT_TIMEOUT_MS, CHAT_PRIVACY_NOTE } from '../../../data/services/chatConfig';
 import type { Currency } from '../../../data/services/types';
+
+/** WP6: negritas/listas/saltos del chat como elementos React (sin HTML crudo: React escapa todo el texto). */
+export function ChatText({ text }: { text: string }) {
+  const blocks = useMemo(() => parseChatText(text), [text]);
+  const inl = (xs: Inline[]) => xs.map((x, i) => (x.bold ? <strong key={i}>{x.text}</strong> : <span key={i}>{x.text}</span>));
+  return (
+    <>
+      {blocks.map((b, i) => b.type === 'p'
+        ? <p key={i}>{b.lines.map((l, j) => <span key={j}>{j > 0 && <br />}{inl(l)}</span>)}</p>
+        : b.type === 'ul'
+          ? <ul key={i}>{b.items.map((it, j) => <li key={j}>{inl(it)}</li>)}</ul>
+          : <ol key={i}>{b.items.map((it, j) => <li key={j}>{inl(it)}</li>)}</ol>)}
+    </>
+  );
+}
 
 interface Msg { role: 'user' | 'bot'; text: string; actions?: OpenQuoteAction[]; chips?: string[]; source?: 'ai' | 'rules' }
 
@@ -23,7 +41,7 @@ export interface CotizadorChatProps extends ChatContext {
 
 /**
  * Ciclo 26 — asistente en dos capas:
- *  1. IA (worker `cotizador-chat`: Gemini → Groq) si CHAT_ENDPOINT está configurado.
+ *  1. IA (worker `cotizador-chat`: Groq → Gemini) si CHAT_ENDPOINT está configurado.
  *     El worker solo publica respuestas cuyas cifras salen del motor (verificador).
  *  2. Modo básico reforzado (basicAssistant) ante CUALQUIER falla: sin endpoint, timeout,
  *     cuota, red o rechazo del verificador. El chat nunca queda mudo.
@@ -41,17 +59,39 @@ export function CotizadorChat(props: CotizadorChatProps) {
   const aiFailures = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  /** Elemento que abrió el chat: al cerrar, el foco vuelve ahí (o al botón flotante). */
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
   const aiEnabled = !!CHAT_ENDPOINT;
   const en = props.lang === 'en';
   const L = en
     ? { badge: 'QUESTIONS?', open: 'Open estimate assistant', head: 'Assistant · real prices', title: 'Chat your estimate', close: 'Close assistant', dialog: 'Estimate assistant',
         typing: 'Typing', ai: 'AI · verified figures', basic: 'Basic mode', send: 'Send', ph: 'E.g. how much is a 30-second video?', input: 'Message for the assistant',
-        privacy: 'AI-powered (Google Gemini). Do not share sensitive personal data.' }
+        privacy: 'AI-powered (Groq and Google Gemini). Do not share sensitive personal data.',
+        talk: 'Talk to Alex', email: 'Email Alex', wa: 'WhatsApp', waMsg: 'Hi Alex, I have a question about my estimate', subj: 'Question about my estimate' }
     : { badge: '¿DUDAS?', open: 'Abrir asistente de cotización', head: 'Asistente · precios reales', title: 'Cotiza conversando', close: 'Cerrar asistente', dialog: 'Asistente de cotización',
         typing: 'Escribiendo', ai: 'IA · cifras verificadas', basic: 'Modo básico', send: 'Enviar', ph: 'Ej.: ¿cuánto cuesta un video de 30 segundos?', input: 'Mensaje para el asistente',
-        privacy: CHAT_PRIVACY_NOTE };
+        privacy: CHAT_PRIVACY_NOTE,
+        talk: 'Hablar con Alex', email: 'Escribir a Alex', wa: 'WhatsApp', waMsg: 'Hola Alex, tengo una consulta sobre mi cotización', subj: 'Consulta sobre mi cotización' };
 
   const ctx: ChatContext = useMemo(() => ({ ...props, contactEmail: CONTACT_EMAIL }), [props]);
+
+  const openChat = () => { returnFocus.current = (document.activeElement as HTMLElement | null) ?? null; setOpen(true); };
+
+  // foco: al cerrar vuelve a quien abrió el chat (si sigue en el DOM) o al botón flotante
+  useEffect(() => {
+    if (open) { wasOpen.current = true; return; }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    const t = setTimeout(() => {
+      const el = returnFocus.current;
+      returnFocus.current = null;
+      if (el && el.isConnected && el !== document.body) el.focus(); else fabRef.current?.focus();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [open]);
 
   useEffect(() => {
     if (open && msgs.length === 0) setMsgs([{ role: 'bot', text: greetingFor(ctx.section, ctx.serviceName, en) }]);
@@ -68,6 +108,7 @@ export function CotizadorChat(props: CotizadorChatProps) {
     const onOpen = (e: Event) => {
       const prompt = (e as CustomEvent<{ prompt?: string }>).detail?.prompt;
       if (prompt) pendingPrompt.current = prompt;
+      if (!panelRef.current) returnFocus.current = (document.activeElement as HTMLElement | null) ?? null;
       setOpen(true);
     };
     window.addEventListener('cx-open-chat', onOpen);
@@ -82,9 +123,27 @@ export function CotizadorChat(props: CotizadorChatProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    // diálogo modal: si el foco escapa del panel (clic fuera, lector de pantalla), vuelve dentro
+    const onFocusIn = (e: FocusEvent) => {
+      const panel = panelRef.current;
+      if (panel && e.target instanceof Node && !panel.contains(e.target)) inputRef.current?.focus();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    document.addEventListener('focusin', onFocusIn);
+    return () => { window.removeEventListener('keydown', onKey); document.removeEventListener('focusin', onFocusIn); };
   }, [open]);
+
+  /** Trampa de foco: Tab / Shift+Tab ciclan dentro del diálogo. */
+  const trapTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return;
+    const nodes = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? []);
+    if (!nodes.length) return;
+    const first = nodes[0], lastEl = nodes[nodes.length - 1];
+    const active = document.activeElement;
+    const inside = !!panelRef.current?.contains(active);
+    if (e.shiftKey && (active === first || !inside)) { e.preventDefault(); lastEl.focus(); }
+    else if (!e.shiftKey && (active === lastEl || !inside)) { e.preventDefault(); first.focus(); }
+  };
 
   /** Modo básico (determinista). Actualiza la memoria del último servicio. */
   const basic = (clean: string): Msg => {
@@ -105,7 +164,7 @@ export function CotizadorChat(props: CotizadorChatProps) {
       const res = await fetch(CHAT_ENDPOINT, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
         body: JSON.stringify({
-          messages: history.slice(-12).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: m.text })),
+          messages: history.slice(-12).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: m.role === 'user' ? m.text : stripChatMarkdown(m.text) })),
           context: { currency: props.currency ?? 'COP', serviceId: props.serviceId ?? lastSvc.current, vals: props.vals, lang: props.lang ?? 'es' },
         }),
       });
@@ -138,14 +197,14 @@ export function CotizadorChat(props: CotizadorChatProps) {
 
   const go = (a: OpenQuoteAction) => {
     openInCotizador(a.target);
-    if (typeof window !== 'undefined' && window.innerWidth < 640) setOpen(false);
+    if (typeof window !== 'undefined' && (window.innerWidth < 640 || a.target.kind === 'section')) setOpen(false);
   };
 
   const last = msgs[msgs.length - 1];
   const chips = last?.role === 'bot' && last.chips?.length ? last.chips.slice(0, 4)
     : props.serviceId
       ? (en ? ['Why this price?', "What's included?", 'How can I make it cheaper?'] : ['¿Por qué este precio?', '¿Qué incluye?', '¿Cómo lo hago más barato?'])
-      : (en ? ['What services do you offer?', '30-second product video', 'How much is a chatbot?'] : ['¿Qué servicios hay?', 'Video de producto de 30 segundos', '¿Cuánto cuesta un chatbot?', ...quickRepliesFor(ctx).slice(2, 3)]);
+      : (en ? ['What services do you offer?', '30-second product video', 'What is TwinSight?'] : ['¿Qué servicios hay?', 'Video de producto de 30 segundos', '¿Cuánto cuesta un chatbot?', '¿Qué es TwinSight?']);
 
   return (
     <>
@@ -164,6 +223,11 @@ export function CotizadorChat(props: CotizadorChatProps) {
         .cx-chat-head small { display: block; font: 500 10px var(--cx-mono, monospace); letter-spacing: .14em; color: var(--cx-signal, var(--cx-accent)); text-transform: uppercase; }
         .cx-chat-msg { max-width: 88%; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; animation: cx-chat-msg .28s var(--cx-ease, ease) both; }
         @keyframes cx-chat-msg { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        .cx-chat-msg.rich { white-space: normal; overflow-wrap: anywhere; }
+        .cx-chat-msg.rich p { margin: 0; } .cx-chat-msg.rich p + p, .cx-chat-msg.rich ul + p, .cx-chat-msg.rich ol + p, .cx-chat-msg.rich p + ul, .cx-chat-msg.rich p + ol { margin-top: 6px; }
+        .cx-chat-msg.rich ul, .cx-chat-msg.rich ol { margin: 4px 0 0; padding-left: 18px; } .cx-chat-msg.rich li { margin: 2px 0; }
+        .cx-chat-contact { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 11.5px; color: var(--cx-muted); }
+        .cx-chat-contact a { color: var(--cx-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; padding: 4px 2px; }
         .cx-chat-msg.user { background: var(--cx-accent); color: var(--cx-on-accent); border-bottom-right-radius: 4px; }
         .cx-chat-msg.bot { background: var(--cx-tile); color: var(--cx-text); border-bottom-left-radius: 4px; }
         .cx-chat-action { font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; padding: 8px 12px; border-radius: 10px;
@@ -180,50 +244,78 @@ export function CotizadorChat(props: CotizadorChatProps) {
         .cx-chat-input { flex: 1; font: inherit; font-size: 13px; padding: 10px 12px; border: 1px solid var(--cx-border-strong); border-radius: 10px; background: var(--cx-tile); color: var(--cx-text); }
         .cx-chat-send { font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; background: var(--cx-accent); color: var(--cx-on-accent); border: none; border-radius: 10px; padding: 10px 14px; }
         .cx-chat-send:disabled { opacity: .5; cursor: default; }
-        @media (max-width: 640px) { .cx-chat-fab { bottom: 128px; right: 14px; } .cx-chat-panel { right: 12px; left: 12px; width: auto; bottom: 12px; height: min(580px, calc(100vh - 24px)); max-height: none; } }
+        @media (max-width: 640px) {
+          /* WP6 (P1-9): a 375 px el botón no tapa los botones del hero ni la fila del descuento: más pequeño, pegado a la esquina inferior, respeta el área segura y sin la etiqueta que se extendía hacia el contenido */
+          .cx-chat-fab { width: 46px; height: 46px; border-radius: 14px; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
+          .cx-chat-fab .cx-chat-badge { display: none; }
+          .cx-chat-panel { right: 12px; left: 12px; width: auto; bottom: max(12px, env(safe-area-inset-bottom)); height: min(580px, calc(100dvh - 24px)); max-height: none; }
+        }
         @media (prefers-reduced-motion: reduce) { .cx-chat-panel, .cx-chat-msg, .cx-chat-typing i { animation: none; } }
+        /* 2026-11-16 (pulido): foco visible, objetivos táctiles ≥ 44 px, 16 px en el campo (iOS no hace zoom), alto contraste y sin transiciones con movimiento reducido */
+        .cx-chat-fab:focus-visible, .cx-chat-panel :is(button, a, input):focus-visible { outline: 2px solid var(--cx-accent); outline-offset: 2px; }
+        .cx-chat-fab:focus-visible { outline-color: var(--cx-text); }
+        .cx-chat-close { border: none; background: none; cursor: pointer; font-size: 20px; color: var(--cx-muted); line-height: 1; min-width: 44px; min-height: 44px; margin: -8px -10px -8px 0; border-radius: 10px; }
+        .cx-chat-close:hover { color: var(--cx-text); background: var(--cx-tile); }
+        .cx-chat-send { min-height: 44px; } .cx-chat-input { min-height: 44px; box-sizing: border-box; min-width: 0; }
+        .cx-chat-action { min-height: 40px; }
+        @media (pointer: coarse) {
+          .cx-chat-chip { min-height: 44px; padding: 8px 14px; font-size: 12.5px; }
+          .cx-chat-action { min-height: 44px; }
+          .cx-chat-input { font-size: 16px; }
+          .cx-chat-contact a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+        }
+        @media (max-width: 640px) { .cx-chat-fab { width: 48px; height: 48px; } }
+        @media (prefers-reduced-motion: reduce) { .cx-chat-fab, .cx-chat-action, .cx-chat-chip { transition: none; } .cx-chat-fab:hover, .cx-chat-action:hover, .cx-chat-chip:hover { transform: none; } }
+        @media (prefers-contrast: more) { .cx-chat-panel { border-width: 2px; } .cx-chat-msg.bot { outline: 1px solid var(--cx-border-strong); } .cx-chat-src, .cx-chat-privacy { color: var(--cx-text) !important; } }
+        @media (forced-colors: active) { .cx-chat-fab, .cx-chat-send { border: 1px solid ButtonText; } }
       `}</style>
       {!open && (
-        <button className="cx-chat-fab" data-noprint onClick={() => setOpen(true)} aria-label={L.open}>
-          <MessageCircle size={22} />
+        <button ref={fabRef} className="cx-chat-fab" data-noprint onClick={openChat} aria-label={L.open} aria-haspopup="dialog">
+          <MessageCircle size={22} aria-hidden="true" />
           <span className="cx-chat-badge">{L.badge}</span>
         </button>
       )}
       {open && (
-        <div className="cx-chat-panel" role="dialog" aria-label={L.dialog} data-noprint>
+        <div ref={panelRef} className="cx-chat-panel" role="dialog" aria-modal="true" aria-label={L.dialog} data-noprint onKeyDown={trapTab}>
           <div className="cx-chat-head">
             <div>
               <small>{L.head}{aiEnabled ? (en ? ' · AI' : ' · IA') : ''}</small>
               <strong style={{ fontSize: 14 }}>{props.serviceName ?? L.title}</strong>
             </div>
-            <button onClick={() => setOpen(false)} aria-label={L.close}
-              style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--cx-muted)', lineHeight: 1 }}>×</button>
+            <button type="button" className="cx-chat-close" onClick={() => setOpen(false)} aria-label={L.close}><span aria-hidden="true">×</span></button>
           </div>
 
           <div ref={listRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
             {msgs.map((m, i) => (
               <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
-                <div className={`cx-chat-msg ${m.role}`}>{m.text}</div>
+                <div className={`cx-chat-msg ${m.role}${m.role === 'bot' ? ' rich' : ''}`}>{m.role === 'bot' ? <ChatText text={m.text} /> : m.text}</div>
                 {m.actions && m.actions.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: '88%' }}>
                     {m.actions.map((a, k) => <button key={k} type="button" className="cx-chat-action" onClick={() => go(a)}>{a.label} →</button>)}
                   </div>
                 )}
+                {m.role === 'bot' && m.actions && m.actions.length > 0 && (
+                  <div className="cx-chat-contact">
+                    <span>{L.talk}:</span>
+                    <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(L.subj)}`}>{L.email}</a>
+                    <a href={`https://wa.me/${BRAND.whatsappNumber}?text=${encodeURIComponent(L.waMsg)}`} target="_blank" rel="noopener noreferrer">{L.wa}</a>
+                  </div>
+                )}
                 {m.role === 'bot' && m.source && <span className="cx-chat-src">{m.source === 'ai' ? L.ai : L.basic}</span>}
               </div>
             ))}
-            {typing && <div className="cx-chat-typing" aria-label={L.typing}><i /><i /><i /></div>}
+            {typing && <div className="cx-chat-typing" role="status" aria-label={L.typing}><i /><i /><i /></div>}
           </div>
 
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '8px 12px 0' }}>
-            {chips.map((c) => <button key={c} className="cx-chat-chip" onClick={() => void send(c)}>{c}</button>)}
+            {chips.map((c) => <button key={c} type="button" className="cx-chat-chip" disabled={typing} onClick={() => void send(c)}>{c}</button>)}
           </div>
 
-          {aiEnabled && <div style={{ padding: '6px 12px 0', fontSize: 10.5, color: 'var(--cx-faint)' }}>{L.privacy}</div>}
+          {aiEnabled && <div className="cx-chat-privacy" style={{ padding: '6px 12px 0', fontSize: 11, lineHeight: 1.35, color: 'var(--cx-faint)' }}>{L.privacy}</div>}
           <form onSubmit={(e) => { e.preventDefault(); void send(input); }} style={{ display: 'flex', gap: 8, padding: 12 }}>
             <input ref={inputRef} className="cx-chat-input" value={input} onChange={(e) => setInput(e.target.value)} maxLength={600}
               placeholder={L.ph} aria-label={L.input} />
-            <button type="submit" className="cx-chat-send" disabled={typing}>{L.send}</button>
+            <button type="submit" className="cx-chat-send" disabled={typing || !input.trim()}>{L.send}</button>
           </form>
         </div>
       )}

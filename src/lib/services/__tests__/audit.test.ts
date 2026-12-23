@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { SERVICES } from '../../../data/services/catalogCore';
 import { computeQuote } from '../../../data/services/formula';
 import { getRateCard } from '../../../data/services/rateCard';
 import type { LevelId, Currency } from '../../../data/services/types';
 import { SERVICE_VARIABLES, derivarTier } from '../../../data/services/serviceVariables';
 import type { ServiceVariable } from '../../../data/services/serviceVariables';
+
+// El precio de lanzamiento vence solo (rateCard.ts · launchActive): se fija una fecha con la oferta vigente.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T12:00:00-05:00') }); });
+afterAll(() => { vi.useRealTimers(); });
 
 const LEVELS: LevelId[] = ['XS', 'S', 'M', 'L', 'XL'];
 

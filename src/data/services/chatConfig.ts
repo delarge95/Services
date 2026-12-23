@@ -12,4 +12,4 @@ export const CHAT_ENDPOINT: string = fromEnv ?? 'https://cotizador-chat.delarge9
 export const CHAT_TIMEOUT_MS = 15000;
 
 /** Aviso de privacidad mostrado cuando la IA está activa (capa gratuita de Gemini). */
-export const CHAT_PRIVACY_NOTE = 'Con IA (Google Gemini). No escribas datos personales sensibles.';
+export const CHAT_PRIVACY_NOTE = 'Con IA (Groq y Google Gemini). No escribas datos personales sensibles.';

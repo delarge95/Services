@@ -25,21 +25,41 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { preloadHolybro, meshEffectiveName } from '../holybro';
+import { BRAND } from '../../../data/services/branding';
+import type * as THREE from 'three';   // SOLO tipos: three.js (y el GLB) se descargan a pedido, ver `loadEngineDeps`
 import { BrandLockup } from './BrandLockup';
 import './hero.css';
 
 type Lang = 'es' | 'en';
 let playedThisLoad = false;
 
+/* DESPACHO-17 WP4 (P1-7 / P1-14): el titular, el subtítulo y los botones de la portada son marcado normal de React (llegan en
+   el HTML del servidor y no esperan a nada). El MOTOR 3D (three.js ≈ 590 KB + cargadores + GLB de 1,8 MB) se importa de forma
+   dinámica al montar, así el JS inicial del cotizador ya no lo incluye. `TH` es el espacio de nombres `three` ya cargado;
+   los tipos siguen viniendo de `THREE` (import type). */
+let TH: typeof import('three');
+let RoomEnvironment: typeof import('three/examples/jsm/environments/RoomEnvironment.js').RoomEnvironment;
+let MeshoptDecoder: typeof import('three/examples/jsm/libs/meshopt_decoder.module.js').MeshoptDecoder;
+let preloadHolybro: typeof import('../holybro').preloadHolybro;
+let meshEffectiveName: typeof import('../holybro').meshEffectiveName;
+let depsPromise: Promise<void> | null = null;
+const loadEngineDeps = () => (depsPromise ??= Promise.all([
+  import('three'),
+  import('three/examples/jsm/environments/RoomEnvironment.js'),
+  import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+  import('../holybro'),
+]).then(([three, env, meshopt, holybro]) => {
+  TH = three; RoomEnvironment = env.RoomEnvironment; MeshoptDecoder = meshopt.MeshoptDecoder;
+  preloadHolybro = holybro.preloadHolybro; meshEffectiveName = holybro.meshEffectiveName;
+}).catch((e) => { depsPromise = null; throw e; }));
+
+/** Espera máxima (ms desde que se abre la página) antes de mostrar el hero sin intro. */
+const LOAD_CAP = 5000;
 const T = {
-  es: { kicker: 'Alex Woodcock — 3D · Web · IA', l1: 'De lo complejo', l2a: 'a lo ', l2b: 'esencial', sub: 'Modelos, webs y experiencias 3D que tus clientes entienden a la primera. Cotiza tu proyecto en un minuto.',
-    quote: 'Cotizar mi proyecto', work: 'Ver trabajo real', skip: 'Saltar', real: 'Complejo', ess: 'Esencial', scroll: 'Desliza', hintOff: 'Clic para desarmar', hintOn: 'Clic para armar' },
-  en: { kicker: 'Alex Woodcock — 3D · Web · AI', l1: 'From complex', l2a: 'to ', l2b: 'essential', sub: '3D models, websites and experiences your clients understand at first glance. Quote your project in a minute.',
-    quote: 'Quote my project', work: 'See real work', skip: 'Skip', real: 'Complex', ess: 'Essential', scroll: 'Scroll', hintOff: 'Click to take apart', hintOn: 'Click to assemble' },
+  es: { kicker: 'Alex Woodcock — 3D · Web · IA', l1: 'De lo complejo', l2a: 'a lo ', l2b: 'esencial', sub: 'Modelos, webs y experiencias 3D que se entienden a la primera. Mira mi trabajo o cotiza tu proyecto en un minuto.', ts: 'Abrir TwinSight', tsNew: ' (se abre en una pestaña nueva)',
+    quote: 'Cotizar mi proyecto', work: 'Ver todo mi trabajo', skip: 'Saltar intro', real: 'Complejo', ess: 'Esencial', scroll: 'Desliza', hintOff: 'Clic para desarmar', hintOn: 'Clic para armar' },
+  en: { kicker: 'Alex Woodcock — 3D · Web · AI', l1: 'From complex', l2a: 'to ', l2b: 'essential', sub: '3D models, websites and experiences people understand at first glance. See my work or quote your project in a minute.', ts: 'Open TwinSight', tsNew: ' (opens in a new tab)',
+    quote: 'Quote my project', work: 'See all my work', skip: 'Skip intro', real: 'Complex', ess: 'Essential', scroll: 'Scroll', hintOff: 'Click to take apart', hintOn: 'Click to assemble' },
 };
 
 /** Guion (segundos; se escala con K). Inicios sobre un compás de 0,4 s. */
@@ -70,8 +90,8 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
 function worldFloat(m: THREE.Mesh) {
   const pa = m.geometry.getAttribute('position'), na = m.geometry.getAttribute('normal');
   const P = new Float32Array(pa.count * 3), N = new Float32Array(pa.count * 3);
-  const v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
-  const bb = new THREE.Box3();
+  const v = new TH.Vector3(), nm = new TH.Matrix3().getNormalMatrix(m.matrixWorld);
+  const bb = new TH.Box3();
   for (let i = 0; i < pa.count; i++) {
     v.set(pa.getX(i), pa.getY(i), pa.getZ(i)).applyMatrix4(m.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; bb.expandByPoint(v);
     if (na) { v.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(nm).normalize(); N[i * 3] = v.x; N[i * 3 + 1] = v.y; N[i * 3 + 2] = v.z; }
@@ -92,8 +112,8 @@ function worldFloat(m: THREE.Mesh) {
   // posición → centro de su cáscara (para que las aristas se muevan con su cara)
   const key = (x: number, y: number, z: number) => `${Math.round(x * 2000)},${Math.round(y * 2000)},${Math.round(z * 2000)}`;
   const fragAt = new Map<string, number>(); for (let i = 0; i < pa.count; i++) fragAt.set(key(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i);
-  const sz = bb.getSize(new THREE.Vector3()), ax = sz.x <= sz.y && sz.x <= sz.z ? 0 : sz.y <= sz.z ? 1 : 2;
-  return { P, N, Fr, Sr, idx, count: pa.count, imp: 0, ax, c: bb.getCenter(new THREE.Vector3()), r: sz.length() / 2, fragOf: (x: number, y: number, z: number) => { const i = fragAt.get(key(x, y, z)); return i === undefined ? null : i; } };
+  const sz = bb.getSize(new TH.Vector3()), ax = sz.x <= sz.y && sz.x <= sz.z ? 0 : sz.y <= sz.z ? 1 : 2;
+  return { P, N, Fr, Sr, idx, count: pa.count, imp: 0, ax, c: bb.getCenter(new TH.Vector3()), r: sz.length() / 2, fragOf: (x: number, y: number, z: number) => { const i = fragAt.get(key(x, y, z)); return i === undefined ? null : i; } };
 }
 /** Une piezas en una geometría con `aOff` (desplazamiento de su pieza para el despiece) y `aExt` (importancia, radio de cáscara). */
 function merge(parts: ReturnType<typeof worldFloat>[], center: THREE.Vector3) {
@@ -108,9 +128,9 @@ function merge(parts: ReturnType<typeof worldFloat>[], center: THREE.Vector3) {
     if (p.idx) for (let k = 0; k < p.idx.length; k++) I[io++] = p.idx[k] + off; else for (let k = 0; k < p.count; k++) I[io++] = k + off;
     off += p.count;
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aOff', new THREE.BufferAttribute(O, 3)); g.setAttribute('aFrag', new THREE.BufferAttribute(Fg, 3)); g.setAttribute('aExt', new THREE.BufferAttribute(E, 3));
-  g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position', new TH.BufferAttribute(P, 3)); g.setAttribute('normal', new TH.BufferAttribute(N, 3)); g.setAttribute('aOff', new TH.BufferAttribute(O, 3)); g.setAttribute('aFrag', new TH.BufferAttribute(Fg, 3)); g.setAttribute('aExt', new TH.BufferAttribute(E, 3));
+  g.setIndex(new TH.BufferAttribute(I, 1)); return g;
 }
 /** Uniforms compartidos del despiece y la fractura (todo en GPU). */
 type XU = { uExplode: { value: number }; uExS: { value: number }; uExR: { value: number }; uScat: { value: number }; uFwd: { value: number }; uFlat: { value: number }; uMess: { value: number }; uSpread: { value: number }; uHover: { value: number }; uR: { value: number }; uPush: { value: number }; uImpK: { value: number }; uCursor: { value: THREE.Vector3 }; uCenter: { value: THREE.Vector3 }; uView: { value: THREE.Vector3 } };
@@ -188,7 +208,7 @@ function lineGeo(pos: number[], offs: number[], dist: number[], order?: Uint32Ar
     for (let k = 0; k < 3; k++) { O[i * 6 + k] = offs[s * 3 + k]; O[i * 6 + 3 + k] = offs[s * 3 + k]; Fg[i * 6 + k] = fr[s * 3 + k]; Fg[i * 6 + 3 + k] = fr[s * 3 + k]; }
     if (ext) for (let k = 0; k < 3; k++) E[i * 6 + k] = E[i * 6 + 3 + k] = ext[s * 3 + k];
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aOff', new THREE.BufferAttribute(O, 3)); g.setAttribute('aFrag', new THREE.BufferAttribute(Fg, 3)); g.setAttribute('aExt', new THREE.BufferAttribute(E, 3));
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.BufferAttribute(P, 3)); g.setAttribute('aOff', new TH.BufferAttribute(O, 3)); g.setAttribute('aFrag', new TH.BufferAttribute(Fg, 3)); g.setAttribute('aExt', new TH.BufferAttribute(E, 3));
   return g;
 }
 
@@ -210,8 +230,20 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
   const [brandPos, setBrandPos] = useState<{ left: number; top: number } | null>(null);
   const [showBrand, setShowBrand] = useState(true);
   const skipRef = useRef<() => void>(() => {});
+  const startedRef = useRef(false);   // la secuencia (no la carga) ya empezó
+  const heroSecRef = useRef<HTMLElement>(null);
+  const skipBtnRef = useRef<HTMLButtonElement>(null);
+  const ctaRef = useRef<HTMLAnchorElement>(null);
 
-  useEffect(() => { setMounted(true); }, []);
+  // DESPACHO-17 WP4 (P1-3): sin intro (movimiento reducido, regreso por el historial, ?intro=0, enlace compartido, o
+  // intro ya vista) NO se pasa por el HUD ni por la cortina: se va directo al hero, que ya está pintado desde el HTML.
+  useEffect(() => {
+    try {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (playedThisLoad || reduce || document.documentElement.dataset.cxIntro === undefined) setStage('hero');
+    } catch { setStage('hero'); }
+    setMounted(true);
+  }, []);
   // posición exacta de la marca de la barra superior (para dibujarla encima de la cortina durante la intro)
   useEffect(() => {
     if (!mounted) return;
@@ -221,8 +253,36 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
   }, [mounted]);
   useEffect(() => { if (stage === 'hero') { const t = setTimeout(() => setShowBrand(false), 1400); return () => clearTimeout(t); } }, [stage]);
 
+  // «Saltar intro» (botón, Intro/Espacio o Escape) funciona desde el primer instante: mientras el motor 3D aún se
+  // descarga, salta directo al hero; cuando el motor ya corre, `skipRef` lo reemplaza por `ff` (más abajo).
+  useEffect(() => {
+    skipRef.current = () => {
+      const html = document.documentElement;
+      if (playedThisLoad || html.dataset.cxIntro === undefined) return;
+      playedThisLoad = true;
+      if (document.activeElement === skipBtnRef.current) setTimeout(() => ctaRef.current?.focus({ preventScroll: true }), 120);
+      try { sessionStorage.setItem('cx-intro', '1'); } catch { /* */ }
+      delete html.dataset.cxIntro; window.scrollTo(0, 0); setStage('hero');
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') skipRef.current(); };
+    window.addEventListener('keydown', onKey);
+    // 2026-12-23: tope de espera. Si a los LOAD_CAP ms de abrir la página el modelo no está listo (equipo o red lentos), se
+    // pasa al hero con el mismo camino que «Saltar intro»; el dron aparece cuando termina. El guion no se acorta si llegó a tiempo.
+    const cap = window.setTimeout(() => { if (!startedRef.current && !/[?&]introAt=/.test(location.search)) skipRef.current(); }, Math.max(800, LOAD_CAP - performance.now()));
+    return () => { window.removeEventListener('keydown', onKey); clearTimeout(cap); };
+  }, []);
+
   useEffect(() => {
     if (!mounted) return;
+    {
+      const h = document.documentElement;
+      if (!playedThisLoad && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && h.dataset.cxIntro !== undefined) {
+        heroSecRef.current?.setAttribute('data-seq', '1');   // el hero entra escalonado tras la intro (ver hero.css: «sin JS»)
+        skipBtnRef.current?.focus({ preventScroll: true });   // teclado: Intro/Espacio salta; Escape también
+      }
+    }
+    let stopped = false; let teardown: (() => void) | null = null;
+    const start = (): (() => void) => {
     const html = document.documentElement;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const wantIntro = !playedThisLoad && !reduce && html.dataset.cxIntro !== undefined;
@@ -231,56 +291,58 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
     // depuración de timing: ?introAt=2.4 congela la intro en ese instante del guion (revisión fotograma a fotograma)
     let freezeAt = NaN; try { freezeAt = Number(new URLSearchParams(location.search).get('introAt') ?? 'NaN'); } catch { /* */ }
     const K = short && !Number.isFinite(freezeAt) ? 0.7 : 1.3;   // ciclo 37: un 30 % más lenta que el guion base (misma aceleración)
-    if (wantIntro) { html.dataset.cxIntro = 'on'; try { history.scrollRestoration = 'manual'; } catch { /* */ } window.scrollTo(0, 0); } else { delete html.dataset.cxIntro; setStage('hero'); }
+    if (wantIntro) {
+      html.dataset.cxIntro = 'on'; try { history.scrollRestoration = 'manual'; } catch { /* */ } window.scrollTo(0, 0);
+    } else { delete html.dataset.cxIntro; setStage('hero'); }
     MeshoptDecoder.useWorkers?.(2);
 
     const layer = layerRef.current!;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    const renderer = new TH.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 760 ? 1.5 : 1.75));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputColorSpace = TH.SRGBColorSpace;
+    renderer.toneMapping = TH.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.localClippingEnabled = true;
     renderer.setClearColor(0x000000, 0);
     layer.prepend(renderer.domElement);
-    const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
+    const scene = new TH.Scene();
+    const pmrem = new TH.PMREMGenerator(renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env; scene.environmentIntensity = 0.9;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x20232a, 0.9));
-    const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(-3, 5, 3); scene.add(key);
-    const rim = new THREE.DirectionalLight(0xffc7a8, 1.2); rim.position.set(3, 2, -4); scene.add(rim);
-    const camera = new THREE.PerspectiveCamera(wantIntro ? FOV0 : FOV1, 1, 0.05, 200);
+    scene.add(new TH.HemisphereLight(0xffffff, 0x20232a, 0.9));
+    const key = new TH.DirectionalLight(0xffffff, 2.4); key.position.set(-3, 5, 3); scene.add(key);
+    const rim = new TH.DirectionalLight(0xffc7a8, 1.2); rim.position.set(3, 2, -4); scene.add(rim);
+    const camera = new TH.PerspectiveCamera(wantIntro ? FOV0 : FOV1, 1, 0.05, 200);
     let W = 1, H = 1;
     const resize = () => { W = window.innerWidth; H = window.innerHeight; renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); };
     resize(); window.addEventListener('resize', resize);
 
     const themeCols = () => html.dataset.cxTheme === 'light'
-      ? { face: new THREE.Color(0xeef0f3), edge: new THREE.Color(0x1b2433), acc: new THREE.Color(0xc4400d), edgeOp: 0.5 }
-      : { face: new THREE.Color(0x15171b), edge: new THREE.Color(0xe9e6df), acc: new THREE.Color(0xff7a3d), edgeOp: 0.55 };
+      ? { face: new TH.Color(0xeef0f3), edge: new TH.Color(0x1b2433), acc: new TH.Color(0xc4400d), edgeOp: 0.5 }
+      : { face: new TH.Color(0x15171b), edge: new TH.Color(0xe9e6df), acc: new TH.Color(0xff7a3d), edgeOp: 0.55 };
     let cols = themeCols();
     const mo = new MutationObserver(() => { cols = themeCols(); applyTheme(); });
     mo.observe(html, { attributes: true, attributeFilter: ['data-cx-theme'] });
 
     // planos de recorte: SIEMPRE uno por material (cambiar el número recompila el sombreador)
-    const planeReal = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1e6);   // empieza oculto
-    const planeMin = new THREE.Plane(new THREE.Vector3(0, -1, 0), -1e6);   // empieza oculto
-    const planeEdge = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6);    // empieza visible entero
-    const U: XU = { uExplode: { value: 0 }, uExS: { value: 0 }, uExR: { value: 0 }, uScat: { value: 0 }, uFwd: { value: 0 }, uFlat: { value: 0 }, uMess: { value: 0 }, uSpread: { value: 1 }, uHover: { value: 0 }, uR: { value: 1 }, uPush: { value: 0.2 }, uImpK: { value: 1 }, uCursor: { value: new THREE.Vector3(0, -99, 0) }, uCenter: { value: new THREE.Vector3() }, uView: { value: new THREE.Vector3(0, 0, 1) } };
-    const minMat = withExplode(new THREE.MeshStandardMaterial({ color: cols.face, roughness: 0.82, metalness: 0.0, transparent: true, clippingPlanes: [planeMin], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), U);
-    const accMat = withExplode(new THREE.MeshStandardMaterial({ color: cols.acc, roughness: 0.55, metalness: 0.1, emissive: cols.acc, emissiveIntensity: 0.25, transparent: true, clippingPlanes: [planeMin], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), U);
-    const edgeMat = withExplode(new THREE.LineBasicMaterial({ color: 0xe9e6df, transparent: true, opacity: 0.55, depthWrite: false, clippingPlanes: [planeEdge] }), U);
-    const skelMat = withExplode(new THREE.LineBasicMaterial({ color: 0xf4f2ec, transparent: true, opacity: 0.95, depthWrite: false, clippingPlanes: [planeEdge] }), U);
-    const frontMat = withExplode(new THREE.LineBasicMaterial({ color: 0xff7a3d, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending }), U);
-    const scanMat = new THREE.LineBasicMaterial({ color: 0xff7a3d, transparent: true, opacity: 0, depthWrite: false });
+    const planeReal = new TH.Plane(new TH.Vector3(0, 1, 0), -1e6);   // empieza oculto
+    const planeMin = new TH.Plane(new TH.Vector3(0, -1, 0), -1e6);   // empieza oculto
+    const planeEdge = new TH.Plane(new TH.Vector3(0, 1, 0), 1e6);    // empieza visible entero
+    const U: XU = { uExplode: { value: 0 }, uExS: { value: 0 }, uExR: { value: 0 }, uScat: { value: 0 }, uFwd: { value: 0 }, uFlat: { value: 0 }, uMess: { value: 0 }, uSpread: { value: 1 }, uHover: { value: 0 }, uR: { value: 1 }, uPush: { value: 0.2 }, uImpK: { value: 1 }, uCursor: { value: new TH.Vector3(0, -99, 0) }, uCenter: { value: new TH.Vector3() }, uView: { value: new TH.Vector3(0, 0, 1) } };
+    const minMat = withExplode(new TH.MeshStandardMaterial({ color: cols.face, roughness: 0.82, metalness: 0.0, transparent: true, clippingPlanes: [planeMin], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), U);
+    const accMat = withExplode(new TH.MeshStandardMaterial({ color: cols.acc, roughness: 0.55, metalness: 0.1, emissive: cols.acc, emissiveIntensity: 0.25, transparent: true, clippingPlanes: [planeMin], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), U);
+    const edgeMat = withExplode(new TH.LineBasicMaterial({ color: 0xe9e6df, transparent: true, opacity: 0.55, depthWrite: false, clippingPlanes: [planeEdge] }), U);
+    const skelMat = withExplode(new TH.LineBasicMaterial({ color: 0xf4f2ec, transparent: true, opacity: 0.95, depthWrite: false, clippingPlanes: [planeEdge] }), U);
+    const frontMat = withExplode(new TH.LineBasicMaterial({ color: 0xff7a3d, transparent: true, opacity: 1, depthWrite: false, blending: TH.AdditiveBlending }), U);
+    const scanMat = new TH.LineBasicMaterial({ color: 0xff7a3d, transparent: true, opacity: 0, depthWrite: false });
     const disposables: { dispose: () => void }[] = [env, pmrem, minMat, accMat, edgeMat, skelMat, frontMat, scanMat];
     // ciclo 41: en claro el frente de luz no puede sumar (sobre blanco desaparece) y la tinta es oscura
-    const applyTheme = () => { const light = html.dataset.cxTheme === 'light'; frontMat.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending; frontMat.needsUpdate = true; edgeMat.color.copy(cols.edge); skelMat.color.copy(cols.edge); };
+    const applyTheme = () => { const light = html.dataset.cxTheme === 'light'; frontMat.blending = light ? TH.NormalBlending : TH.AdditiveBlending; frontMat.needsUpdate = true; edgeMat.color.copy(cols.edge); skelMat.color.copy(cols.edge); };
     applyTheme();
 
-    const pivot = new THREE.Group(); pivot.visible = false; scene.add(pivot);
+    const pivot = new TH.Group(); pivot.visible = false; scene.add(pivot);
     let ready = false, failed = false, disposed = false, compiling = false;
-    const box = new THREE.Box3(), center = new THREE.Vector3(), size = new THREE.Vector3(1, 0.5, 1);
+    const box = new TH.Box3(), center = new TH.Vector3(), size = new TH.Vector3(1, 0.5, 1);
     let rH = 1.3, radius = 1.5;
     let edges: THREE.LineSegments | null = null, skel: THREE.LineSegments | null = null;
     let frontS: THREE.LineSegments | null = null, frontD: THREE.LineSegments | null = null;
@@ -304,7 +366,7 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       // ciclo 43: área de cada pieza (sus dos lados mayores): las PLACAS son las de más superficie aunque su radio sea
       // menor que el de hélices o patas → también cuentan como piezas grandes y reconocibles
       const areaOf = new Map<THREE.Mesh, number>(); let maxArea = 1e-9;
-      for (const m of meshes) { const z = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()), d = [z.x, z.y, z.z].sort((p, q) => q - p), A = d[0] * d[1]; areaOf.set(m, A); maxArea = Math.max(maxArea, A); }
+      for (const m of meshes) { const z = new TH.Box3().setFromObject(m).getSize(new TH.Vector3()), d = [z.x, z.y, z.z].sort((p, q) => q - p), A = d[0] * d[1]; areaOf.set(m, A); maxArea = Math.max(maxArea, A); }
       const minParts: ReturnType<typeof worldFloat>[] = [], accParts: ReturnType<typeof worldFloat>[] = [];
       const dA: number[] = [], dO: number[] = [], dD: number[] = [], dF: number[] = [], dE: number[] = []; // detalle (+ cáscara, importancia)
       const realParts: { m: THREE.Mesh; base: THREE.Vector3; c: THREE.Vector3; inv: THREE.Matrix3; imp?: number; w0?: THREE.Matrix4; pinv?: THREE.Matrix4; ax?: number }[] = [];
@@ -332,11 +394,11 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
         if (isMotor && wf.r > radius * 0.05) wf.imp = Math.max(wf.imp, 0.75);   // ciclo 43: los motores también son piezas reconocibles
         wf.imp = Math.max(wf.imp, clamp01(((areaOf.get(m) ?? 0) / maxArea - 0.3) / 0.3) * 0.95);   // placas
         (isMotor ? accParts : minParts).push(wf);
-        if (isMotor) motorMeshes.push(new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(wf.P, 3)));
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(wf.P, 3)); if (wf.idx) g.setIndex(Array.from(wf.idx));
-        const eg = new THREE.EdgesGeometry(g, 28); push(eg.getAttribute('position'), wf.c, dA, dO, dD, undefined, dF, wf, dE);
-        realParts.push({ m, base: m.position.clone(), c: wf.c.clone(), inv: new THREE.Matrix3().setFromMatrix4(m.parent ? m.parent.matrixWorld.clone().invert() : new THREE.Matrix4()), imp: wf.imp,
-          w0: m.matrixWorld.clone(), pinv: m.parent ? m.parent.matrixWorld.clone().invert() : new THREE.Matrix4(), ax: wf.ax });
+        if (isMotor) motorMeshes.push(new TH.Box3().setFromBufferAttribute(new TH.BufferAttribute(wf.P, 3)));
+        const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.BufferAttribute(wf.P, 3)); if (wf.idx) g.setIndex(Array.from(wf.idx));
+        const eg = new TH.EdgesGeometry(g, 28); push(eg.getAttribute('position'), wf.c, dA, dO, dD, undefined, dF, wf, dE);
+        realParts.push({ m, base: m.position.clone(), c: wf.c.clone(), inv: new TH.Matrix3().setFromMatrix4(m.parent ? m.parent.matrixWorld.clone().invert() : new TH.Matrix4()), imp: wf.imp,
+          w0: m.matrixWorld.clone(), pinv: m.parent ? m.parent.matrixWorld.clone().invert() : new TH.Matrix4(), ax: wf.ax });
         g.dispose(); eg.dispose();
         prep = (i + 1) / meshes.length * 0.8;
         if (performance.now() - budget > 8) { await nextFrame(); budget = performance.now(); if (disposed) return; }
@@ -346,21 +408,21 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       // con los vértices sobre los brazos y 4 círculos de hélice. Cada segmento lleva una "clave" de
       // dibujo: brazos 0→1, cuerpo 0,2→0,7, círculos 1→2 (empiezan en el extremo de su brazo).
       const quads = new Map<string, THREE.Box3>();
-      motorMeshes.forEach((b) => { const c = b.getCenter(new THREE.Vector3()); const q = `${c.x > center.x ? 1 : 0}${c.z > center.z ? 1 : 0}`; quads.set(q, (quads.get(q) ?? new THREE.Box3()).union(b)); });
-      const motors = [...quads.values()].map((b) => { const c = b.getCenter(new THREE.Vector3()); c.y = b.max.y; return c; });
+      motorMeshes.forEach((b) => { const c = b.getCenter(new TH.Vector3()); const q = `${c.x > center.x ? 1 : 0}${c.z > center.z ? 1 : 0}`; quads.set(q, (quads.get(q) ?? new TH.Box3()).union(b)); });
+      const motors = [...quads.values()].map((b) => { const c = b.getCenter(new TH.Vector3()); c.y = b.max.y; return c; });
       const planeY = motors.length ? Math.max(...motors.map((m) => m.y)) : center.y;
-      const hub = new THREE.Vector3(center.x, planeY, center.z);
+      const hub = new TH.Vector3(center.x, planeY, center.z);
       const armLen = motors.length ? motors.reduce((a, m) => a + Math.hypot(m.x - hub.x, m.z - hub.z), 0) / motors.length : rH * 0.7;
       const SA: number[] = [], SO: number[] = [], SK: number[] = [];
       const seg = (a: THREE.Vector3, b: THREE.Vector3, key: number, off: THREE.Vector3) => { if (!Number.isFinite(a.x + a.y + a.z + b.x + b.y + b.z)) return; SA.push(a.x, a.y, a.z, b.x, b.y, b.z); SO.push(off.x, off.y, off.z); SK.push(key); };
-      const zero = new THREE.Vector3();
+      const zero = new TH.Vector3();
       motors.sort((a, b) => Math.atan2(a.z - hub.z, a.x - hub.x) - Math.atan2(b.z - hub.z, b.x - hub.x));
       motors.forEach((m) => {
         const N = 24; for (let i = 0; i < N; i++) seg(hub.clone().lerp(m, i / N).setY(planeY), hub.clone().lerp(m, (i + 1) / N).setY(planeY), (i + 1) / N, zero);
         const pr = armLen * 0.46, a0 = Math.atan2(m.z - hub.z, m.x - hub.x), C = 56, mo = m.clone().sub(center);
         for (let j = 0; j < C; j++) {
           const a1 = a0 + (j / C) * Math.PI * 2, a2 = a0 + ((j + 1) / C) * Math.PI * 2;
-          seg(new THREE.Vector3(m.x + Math.cos(a1) * pr, planeY, m.z + Math.sin(a1) * pr), new THREE.Vector3(m.x + Math.cos(a2) * pr, planeY, m.z + Math.sin(a2) * pr), 1 + (j + 1) / C, mo);
+          seg(new TH.Vector3(m.x + Math.cos(a1) * pr, planeY, m.z + Math.sin(a1) * pr), new TH.Vector3(m.x + Math.cos(a2) * pr, planeY, m.z + Math.sin(a2) * pr), 1 + (j + 1) / C, mo);
         }
       });
       const bodyPts = motors.map((m) => hub.clone().lerp(m, 0.3).setY(planeY));
@@ -372,16 +434,16 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       const deGeo = lineGeo(dA, dO, dD, undefined, dF, dE); nDet = dD.length;
       realPartsRef = realParts;
       await nextFrame(); if (disposed) return;
-      const mkFront = (g: THREE.BufferGeometry) => { const f = new THREE.BufferGeometry(); f.setAttribute('position', g.getAttribute('position')); f.setAttribute('aOff', g.getAttribute('aOff')); f.setAttribute('aFrag', g.getAttribute('aFrag')); f.setAttribute('aExt', g.getAttribute('aExt')); disposables.push(f); const o = new THREE.LineSegments(f, frontMat); o.renderOrder = 5; o.frustumCulled = false; return o; };
-      edges = new THREE.LineSegments(deGeo, edgeMat); edges.renderOrder = 3; edges.frustumCulled = false;
-      skel = new THREE.LineSegments(skGeo, skelMat); skel.renderOrder = 4; skel.frustumCulled = false;
+      const mkFront = (g: THREE.BufferGeometry) => { const f = new TH.BufferGeometry(); f.setAttribute('position', g.getAttribute('position')); f.setAttribute('aOff', g.getAttribute('aOff')); f.setAttribute('aFrag', g.getAttribute('aFrag')); f.setAttribute('aExt', g.getAttribute('aExt')); disposables.push(f); const o = new TH.LineSegments(f, frontMat); o.renderOrder = 5; o.frustumCulled = false; return o; };
+      edges = new TH.LineSegments(deGeo, edgeMat); edges.renderOrder = 3; edges.frustumCulled = false;
+      skel = new TH.LineSegments(skGeo, skelMat); skel.renderOrder = 4; skel.frustumCulled = false;
       frontS = mkFront(skGeo); frontD = mkFront(deGeo);
-      const minMesh = new THREE.Mesh(merge(minParts, center), minMat), accMesh = new THREE.Mesh(merge(accParts, center), accMat);
+      const minMesh = new TH.Mesh(merge(minParts, center), minMat), accMesh = new TH.Mesh(merge(accParts, center), accMat);
       minMesh.frustumCulled = accMesh.frustumCulled = false;
       pivot.add(minMesh, accMesh, edges, skel, frontS, frontD);
       const s = size.clone().multiplyScalar(0.56);
-      const scg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-s.x, 0, -s.z), new THREE.Vector3(s.x, 0, -s.z), new THREE.Vector3(s.x, 0, s.z), new THREE.Vector3(-s.x, 0, s.z)]);
-      scan = new THREE.LineLoop(scg, scanMat); scan.position.copy(center); pivot.add(scan);
+      const scg = new TH.BufferGeometry().setFromPoints([new TH.Vector3(-s.x, 0, -s.z), new TH.Vector3(s.x, 0, -s.z), new TH.Vector3(s.x, 0, s.z), new TH.Vector3(-s.x, 0, s.z)]);
+      scan = new TH.LineLoop(scg, scanMat); scan.position.copy(center); pivot.add(scan);
       disposables.push(skGeo, deGeo, minMesh.geometry, accMesh.geometry, scg);
       prep = 0.9; await nextFrame(); if (disposed) return;
       const texKeys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'] as const;
@@ -436,26 +498,26 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
     let clock = -1, settleAt = -1, done = !wantIntro, flipDone = !wantIntro, shown = 0, raf = 0, last = t0;
     const finish = () => {
       if (done) return; done = true; playedThisLoad = true;
+      // teclado: el botón «Saltar intro» desaparece al terminar → el foco pasa al botón principal del hero
+      if (document.activeElement === skipBtnRef.current) setTimeout(() => ctaRef.current?.focus({ preventScroll: true }), 120);
       try { sessionStorage.setItem('cx-intro', '1'); } catch { /* */ }
       window.scrollTo(0, 0);   // ciclo 41: tras la intro SIEMPRE el hero, sin importar el scroll previo
       delete html.dataset.cxIntro; setStage('hero');
       heroTitleRef.current?.classList.remove('ih-lt-on');
       divX = W - SW0; doneAt = performance.now() / 1000;   // la línea divisoria arranca donde terminó el barrido
     };
-    let skipPending = false;   // «Saltar» pulsado mientras carga: se aplica en cuanto el modelo esté listo
+    // DESPACHO-17 WP4 (P1-7): «Saltar intro» (botón visible desde el primer instante, Intro/Espacio, o Escape) lleva
+    // directo al hero, incluso mientras el modelo aún carga. La secuencia aprobada NO se acorta: solo se omite a petición.
     const ff = () => {
       if (!wantIntro || done) return;
-      if (clock < 0) { if (!ready) { skipPending = true; return; } clock = 0; }
-      clock = Math.max(clock, (TL.s0 - 0.02) * K);
+      finish(); flipDone = true;
       document.getAnimations?.().forEach((an) => { try { an.finish(); } catch { /* */ } });
     };
     skipRef.current = ff;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') ff(); };
-    window.addEventListener('keydown', onKey);
 
-    const _v = new THREE.Vector3(), _r = new THREE.Vector3(), _c = new THREE.Color();
-    const _o = new THREE.Vector3(), _h = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(); let realMoved = false;
-    const _a = new THREE.Vector3(), _k = new THREE.Vector3(), _q = new THREE.Quaternion(), _M = new THREE.Matrix4(), _R = new THREE.Matrix4();
+    const _v = new TH.Vector3(), _r = new TH.Vector3(), _c = new TH.Color();
+    const _o = new TH.Vector3(), _h = new TH.Vector3(), _d = new TH.Vector3(), _n = new TH.Vector3(); let realMoved = false;
+    const _a = new TH.Vector3(), _k = new TH.Vector3(), _q = new TH.Quaternion(), _M = new TH.Matrix4(), _R = new TH.Matrix4();
     const rectOf = () => {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < 8; i++) {
@@ -512,7 +574,7 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
         seedRef.current.style.opacity = (sIn * (1 - smooth(0.35, 1, grow))).toFixed(3);
         seedRef.current.style.transform = `translate(-50%,-50%) scale(${(0.2 + 0.8 * sIn + 0.25 * Math.sin(Math.min(1, grow) * Math.PI)).toFixed(3)})`;
       }
-      if (wantIntro && clock < 0 && shown >= 1 && age > SEED + GROW + 0.1) { clock = 0; hudRef.current?.classList.add('loaded'); if (skipPending) ff(); }
+      if (wantIntro && clock < 0 && shown >= 1 && age > SEED + GROW + 0.1) { clock = 0; startedRef.current = true; hudRef.current?.classList.add('loaded'); }
       // depuración: window.__cxIntroAt = 1.2 fija el instante sin recargar (solo con ?introAt)
       const fzAt = (window as unknown as { __cxIntroAt?: number }).__cxIntroAt;
       if (Number.isFinite(freezeAt) && typeof fzAt === 'number') freezeAt = fzAt;
@@ -549,7 +611,7 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       const mobile = W < 760 || W / H < 0.95;
       const tgt = mobile ? { x0: 0.04, x1: 0.96, y0: 0.09, y1: 0.47 } : { x0: 0.46, x1: 1.0, y0: 0.06, y1: 0.96 };
       const rx0 = lerp(0.12, tgt.x0, k) * W, rx1 = lerp(0.88, tgt.x1, k) * W, ry0 = lerp(0.16, tgt.y0, k) * H, ry1 = lerp(0.84, tgt.y1, k) * H;
-      const vf = THREE.MathUtils.degToRad(camera.fov), hfT = Math.tan(vf / 2) * (W / H), vfT = Math.tan(vf / 2);
+      const vf = TH.MathUtils.degToRad(camera.fov), hfT = Math.tan(vf / 2) * (W / H), vfT = Math.tan(vf / 2);
       const halfV = (size.y * Math.sin(phi) + 2 * rH * Math.abs(Math.cos(phi))) / 2;
       const fit = Math.max(rH / (hfT * ((rx1 - rx0) / W)), halfV / (vfT * ((ry1 - ry0) / H))) * 0.92 + rH * 0.15;
       const r = fit;
@@ -606,9 +668,9 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       hoverE += ((overDrone ? 1 : 0) - hoverE) * (1 - Math.exp(-dt * (overDrone ? 5 : 3)));
       U.uHover.value = hoverE * messE * (1 - fz);
       if (hoverE > 0.001 && px >= 0) {
-        const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((px / W) * 2 - 1, -(py / H) * 2 + 1), camera);
-        const n = camera.getWorldDirection(new THREE.Vector3());
-        const hit = ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, center), new THREE.Vector3());
+        const ray = new TH.Raycaster(); ray.setFromCamera(new TH.Vector2((px / W) * 2 - 1, -(py / H) * 2 + 1), camera);
+        const n = camera.getWorldDirection(new TH.Vector3());
+        const hit = ray.ray.intersectPlane(new TH.Plane().setFromNormalAndCoplanarPoint(n, center), new TH.Vector3());
         if (hit) U.uCursor.value.lerp(hit, Math.min(1, dt * 14));
       }
       // aristas: esqueleto y detalle se dibujan del centro hacia afuera, cada uno con su frente de luz
@@ -759,12 +821,17 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
     return () => {
       disposed = true; cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize); window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('scroll', onScroll); window.removeEventListener('keydown', onKey); window.removeEventListener('click', onClick);
+      window.removeEventListener('scroll', onScroll); window.removeEventListener('click', onClick);
       html.style.cursor = '';
       delete html.dataset.cxHeroTop;
       mo.disconnect(); disposables.forEach((d) => d.dispose()); renderer.dispose(); renderer.domElement.remove();
       if (!done) { playedThisLoad = true; delete html.dataset.cxIntro; }
     };
+    };
+    // el motor 3D se descarga ahora (tras pintar el HTML); si falla (red), se queda el hero sin dron y sin intro
+    loadEngineDeps().then(() => { if (!stopped) teardown = start(); })
+      .catch(() => { if (stopped) return; playedThisLoad = true; delete document.documentElement.dataset.cxIntro; setStage('hero'); });
+    return () => { stopped = true; teardown?.(); };
   }, [mounted, lang]);
 
   const scrollTo = (sel: string) => document.querySelector(sel)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -773,14 +840,16 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
   const titleLines = <><span><b className="lt">{L.l1}</b></span><span><b className="lt">{L.l2a}</b><em className="lt">{L.l2b}</em><b className="lt">.</b></span></>;
   return (
     <>
-      <section data-snap data-snap-offset="9999" className={`ih-hero${hero ? ' ih-on' : ''}`} aria-label={`${L.l1} ${L.l2a}${L.l2b}`}>
+      <section ref={heroSecRef} data-snap data-snap-offset="9999" className={`ih-hero${hero ? ' ih-on' : ''}`} aria-label={`${L.l1} ${L.l2a}${L.l2b}`}>
         <div className="ih-copy">
           <p className="ih-kicker">{L.kicker}</p>
           <h1 className={`ih-h1${hero ? ' in' : ''}`} ref={heroTitleRef}>{titleLines}</h1>
           <p className="ih-sub">{L.sub}</p>
+          {/* P1-3: enlaces de ancla reales (funcionan sin JS y sin hidratar); con JS se desplazan suavemente como antes */}
           <div className="ih-ctas">
-            <button type="button" className="ih-btn pri" onClick={() => scrollTo('#cx-goals')}>{L.quote} <span aria-hidden="true">↓</span></button>
-            <button type="button" className="ih-btn" onClick={() => scrollTo('.cx-show')}>{L.work}</button>
+            <a href={BRAND.prototypeUrl} target="_blank" rel="noopener" ref={ctaRef} className="ih-btn pri">{L.ts} <span aria-hidden="true">↗</span><span className="pf-sr">{L.tsNew}</span></a>
+            <a href="#cx-goals" className="ih-btn" onClick={(e) => { e.preventDefault(); scrollTo('#cx-goals'); }}>{L.quote} <span aria-hidden="true">↓</span></a>
+            <a href="#cx-show-h" className="ih-btn ih-txt" onClick={(e) => { e.preventDefault(); scrollTo('#cx-twinsight'); }}>{L.work}</a>
           </div>
         </div>
         <div className="ih-cue" aria-hidden="true"><i />{L.scroll}</div>
@@ -797,8 +866,8 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
             <div ref={hudRef} className="ih-hud ih-v34" role="status" aria-live="polite">
               <div ref={introTitleRef} className="ih-intro-title" aria-hidden="true">{titleLines}</div>
               <div className="ih-hud-bot">
-                <span className="ih-count"><b ref={countRef}>000</b></span>
-                <button type="button" className="ih-skip" onClick={() => skipRef.current()}>{L.skip} →</button>
+                <span className="ih-count" aria-hidden="true"><b ref={countRef}>000</b></span>
+                <button ref={skipBtnRef} type="button" className="ih-skip" aria-keyshortcuts="Escape" onClick={() => skipRef.current()}>{L.skip} →</button>
               </div>
               <i ref={seedRef} className="ih-seed" />
               <i ref={lineRef} className="ih-bar" />

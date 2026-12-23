@@ -1,0 +1,6 @@
+# robots.txt — se publica en la RAÍZ de https://services.alexwoodcock.me/ (repo Services, vía scripts/export-cotizador.mjs).
+# DESPACHO-17 WP1 lo creó sin línea Sitemap; 2026-11-16: ya existe public/sitemap.xml (cotizador ES + EN).
+User-agent: *
+Allow: /
+
+Sitemap: https://services.alexwoodcock.me/sitemap.xml

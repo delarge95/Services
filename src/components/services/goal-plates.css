@@ -211,7 +211,7 @@
   .cx-config { padding-top: 14px !important; padding-bottom: 20px !important; gap: 28px !important; }
   .cx-config > div { gap: 14px !important; }
   .cx-config > div > .cx-back { margin-bottom: 0 !important; }
-  .cx-config h2.cx-lt-title { font-size: 24px !important; }
+  .cx-config :is(h1, h2).cx-lt-title { font-size: 24px !important; }
   .cx-config > div > div[style*="border-radius"] { padding-top: 14px !important; padding-bottom: 6px !important; }
   .cx-config-aside { max-height: none !important; overflow: visible !important; padding: 18px 20px !important; top: 12px !important; }
   .cx-config-aside .cx-pricehero-label { margin-bottom: 8px; }
@@ -232,7 +232,7 @@
   .cx-config > div:first-child { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 16px; }
   .cx-config > div:first-child > * { grid-column: 1 / -1; }
   .cx-config > div:first-child > .cx-back { justify-self: start; }
-  .cx-config > div:first-child > h2.cx-lt-title { grid-column: 1; }
+  .cx-config > div:first-child > :is(h1, h2).cx-lt-title { grid-column: 1; }
   .cx-config > div:first-child > button:not(.cx-back) { grid-column: 2; padding: 7px 16px !important; }
   .cx-config > div:first-child > div[style*="gap: 22px"] { gap: 12px !important; }
 }

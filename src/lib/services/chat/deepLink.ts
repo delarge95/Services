@@ -14,7 +14,13 @@ type Val = string | number | boolean;
 
 export type QuoteTarget =
   | { kind: 'wizard'; rootChoice: string; subChoice: string; answers: Record<string, Val> }
-  | { kind: 'config'; serviceId: string; vals: Record<string, Val> };
+  | { kind: 'config'; serviceId: string; vals: Record<string, Val> }
+  /** 2026-12-23: portafolio. `link` abre un sitio propio (lista blanca `isOwnLink`); `section` lleva a una sección de la portada. */
+  | { kind: 'link'; href: string }
+  | { kind: 'section'; selector: string };
+
+/** Únicos destinos externos que un botón del chat puede abrir: la respuesta llega por red y no se confía en ella. */
+export const isOwnLink = (href: unknown): href is string => typeof href === 'string' && /^https:\/\/(twinsight|services)\.alexwoodcock\.me\/|^https:\/\/github\.com\/delarge95\//.test(href);
 
 export interface OpenQuoteAction { label: string; target: QuoteTarget }
 
@@ -67,7 +73,9 @@ export function openQuoteAction(serviceId: string, vals: Record<string, Val> = {
 /** Dispara la navegación (solo en navegador). */
 export function openInCotizador(target: QuoteTarget): void {
   // globalThis: este módulo también se empaqueta en el worker (sin DOM)
-  const w = (globalThis as unknown as { window?: { dispatchEvent: (e: Event) => boolean } }).window;
+  const w = (globalThis as unknown as { window?: { dispatchEvent: (e: Event) => boolean; open: (u: string, t: string, f: string) => unknown } }).window;
   if (!w) return;
+  if (target.kind === 'link') { if (isOwnLink(target.href)) w.open(target.href, '_blank', 'noopener'); return; }
+  if (target.kind === 'section') { w.dispatchEvent(new CustomEvent('cx-go-section', { detail: target.selector })); return; }
   w.dispatchEvent(new CustomEvent('cx-open-quote', { detail: target }));
 }

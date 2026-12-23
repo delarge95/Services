@@ -23,7 +23,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { loadHolybroInstance, applyFinish, HOLYBRO_STEPS, meshEffectiveName } from './holybro';
 import { loadAnvilInstance, applySurfaceMorph } from './anvil';
 import { createMorphTurbine } from './turbineMorph';
-import { fetchTop, submitScore } from '../../lib/services/leaderboard';
+import { fetchTop, isDemoEntry, submitScore } from '../../lib/services/leaderboard';
 import type { LbState } from '../../lib/services/leaderboard';
 
 export type ShowcaseKind = 'interaction' | 'app-type';
@@ -623,6 +623,7 @@ async function buildGame(ctx: Ctx): Promise<Built> {
   const en = ctx.lang === 'en';
   const L = en
     ? { play: '▶ Play', how: 'Steer the drone. Glowing items = grab them. Red = it hurts. Chain rings for combos up to ×3. The project levels up: S → M → L → XL.', over: 'Game over', again: '↻ Play again', pts: 'pts', best: 'best',
+        demoTag: 'demo', demoNote: 'Entries marked “demo” are demonstration scores (sample or author’s), not real clients.',
         rank: 'Leaderboard', local: 'on this device', global: 'all players', empty: 'No scores yet: be the first.', name: 'Your name', company: 'Team or brand (optional)',
         save: 'Save to the leaderboard', saved: 'Saved', savedLocal: 'Saved on this device', place: 'Position', blocked: 'That name is not allowed.', slow: 'Wait a few seconds and try again.', invalid: 'This score could not be saved.',
         cta: 'A game like this with your product? Get a quote →', grab: 'GRAB', avoid: 'AVOID · red = damage', ringLbl: 'Ring +10',
@@ -630,6 +631,7 @@ async function buildGame(ctx: Ctx): Promise<Built> {
         lv: ['Project S · warm-up', 'Project M · bugs and tools appear', 'Project L · walls and heavy parts', 'Project XL · rush delivery'],
         tools: { laser: 'Inspection laser', fan: 'Spread scan', pulse: 'Pulse', shield: 'QA shield', magnet: 'Magnet' } as Record<ToolId, string> }
     : { play: '▶ Jugar', how: 'Mueve el dron. Lo que brilla = recógelo. Rojo = hace daño. Encadena anillos para combos hasta ×3. El proyecto sube de nivel: S → M → L → XL.', over: 'Fin del juego', again: '↻ Jugar otra vez', pts: 'pts', best: 'récord',
+        demoTag: 'demo', demoNote: 'Las entradas marcadas «demo» son puntajes de demostración (de muestra o del autor), no clientes reales.',
         rank: 'Ranking', local: 'en este dispositivo', global: 'todos los jugadores', empty: 'Aún no hay puntajes: sé el primero.', name: 'Tu nombre', company: 'Equipo o marca (opcional)',
         save: 'Guardar en el ranking', saved: 'Guardado', savedLocal: 'Guardado en este dispositivo', place: 'Puesto', blocked: 'Ese nombre no está permitido.', slow: 'Espera unos segundos e inténtalo otra vez.', invalid: 'No se pudo guardar este puntaje.',
         cta: '¿Un juego así con tu producto? Cotízalo →', grab: 'RECOGE', avoid: 'EVITA · rojo = daño', ringLbl: 'Anillo +10',
@@ -643,8 +645,10 @@ async function buildGame(ctx: Ctx): Promise<Built> {
     const st = lbState;
     const head = `<div class="sc-lb-h"><b>${L.rank}</b><small>Top 10</small></div>`;
     if (!st) return `<div class="sc-lb">${head}</div>`;
-    const rows = st.scores.slice(0, n).map((e, k) => `<li class="${hiRank === k + 1 ? 'me' : ''}"><i>${k + 1}</i><span>${esc(e.name)}${e.company ? `<em>${esc(e.company)}</em>` : ''}</span><b>${e.score}</b></li>`).join('');
-    return `<div class="sc-lb">${head}${rows ? `<ol>${rows}</ol>` : `<p>${L.empty}</p>`}</div>`;
+    const shown = st.scores.slice(0, n);
+    const rows = shown.map((e, k) => `<li class="${hiRank === k + 1 ? 'me' : ''}"><i>${k + 1}</i><span>${esc(e.name)}${e.company ? `<em>${esc(e.company)}</em>` : ''}${isDemoEntry(e) ? `<small class="sc-demo">${L.demoTag}</small>` : ''}</span><b>${e.score}</b></li>`).join('');
+    const note = shown.some(isDemoEntry) ? `<p class="sc-lb-note">${L.demoNote}</p>` : '';
+    return `<div class="sc-lb">${head}${rows ? `<ol>${rows}</ol>${note}` : `<p>${L.empty}</p>`}</div>`;
   };
   const GLYPH: Record<ToolId, string> = { laser: '⇡', fan: '⋔', pulse: '◎', shield: '⛨', magnet: 'U' };
   const hx = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
@@ -656,7 +660,7 @@ async function buildGame(ctx: Ctx): Promise<Built> {
       ${L.haz.map((h, k) => `<span><i class="haz h${k}"></i>${h}</span>`).join('')}</div></div>`;
   const showStart = () => {
     // ciclo 44b: la portada del juego cabe sin scroll — leyenda completa y el top 3 en una línea (el ranking entero sale al terminar)
-    const top3 = lbState?.scores.slice(0, 3).map((e, k) => `<span><i>${k + 1}</i>${esc(e.name)} <b>${e.score}</b></span>`).join('') ?? '';
+    const top3 = lbState?.scores.slice(0, 3).map((e, k) => `<span><i>${k + 1}</i>${esc(e.name)}${isDemoEntry(e) ? ` <small class="sc-demo">${L.demoTag}</small>` : ''} <b>${e.score}</b></span>`).join('') ?? '';
     screen.innerHTML = `<div class="sc-gs-main"><button type="button" class="sc-gs-play" data-act="play">${L.play}</button><span>${L.how}</span>${toolLegend()}${top3 ? `<div class="sc-top3"><small>${L.rank}</small>${top3}</div>` : ''}</div>`;
     screen.style.display = 'flex';
   };
@@ -1105,6 +1109,8 @@ export function ShowcaseScene({ kind, selected, hovered, lang = 'es', height = 3
         .sc-lb li:nth-child(-n+3) i { color: var(--cx-accent); }
         .sc-lb li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sc-lb li em { font-style: normal; margin-left: 6px; font: 600 10px var(--cx-mono, monospace); color: var(--cx-accent); }
         .sc-lb li b { font: 700 12px var(--cx-mono, monospace); } .sc-lb li.me { background: var(--cx-accent-soft); }
+        .sc-demo { margin-left: 6px; padding: 0 4px; border: 1px dashed var(--cx-border-strong); border-radius: 4px; font: 600 9px var(--cx-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--cx-muted); }
+        .sc-lb .sc-lb-note { margin-top: 6px; font-size: 10.5px; line-height: 1.35; color: var(--cx-muted); }
         .sc-lb p { margin: 4px 0 0; font-size: 11.5px; color: var(--cx-muted); } .sc-lb .sc-lb-cta { margin-top: 8px; font-size: 11px; color: var(--cx-accent); }
         .sc-lb-form { display: grid; gap: 5px; width: 100%; }
         .sc-lb-form input { font: inherit; font-size: 12.5px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--cx-border-strong); background: var(--cx-tile); color: var(--cx-text); }

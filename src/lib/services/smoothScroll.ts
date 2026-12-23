@@ -7,9 +7,38 @@
  *  · Ajuste: al soltar la rueda (≈160 ms), si el inicio de una sección marcada con [data-snap] queda cerca
  *    (AHEAD de la ventana en la dirección del gesto, BEHIND hacia atrás), la página se asienta en él.
  *    Dentro de secciones más altas que la ventana se lee libre.
- *  · No interfiere: táctil (scroll nativo), Ctrl+rueda (zoom), elementos con scroll propio, visores 3D que usan la
- *    rueda (llaman preventDefault antes), la intro (data-cx-intro) y prefers-reduced-motion.
+ *  · No interfiere: táctil (scroll nativo), Ctrl+rueda (zoom), elementos con scroll propio (también con
+ *    overscroll-behavior), diálogos/chat/modales y controles de formulario (`keepsNativeWheel`), visores 3D que usan
+ *    la rueda (llaman preventDefault antes), la intro (data-cx-intro) y prefers-reduced-motion.
  */
+
+/** Elementos cuyo contenido SIEMPRE conserva la rueda nativa (diálogos/chat/modales, controles de formulario, opt-in). */
+export const NATIVE_WHEEL_SELECTOR = '[data-wheel-native], [role="dialog"], [aria-modal="true"], dialog, textarea, select, input[type="range"], [contenteditable=""], [contenteditable="true"]';
+
+export type WheelStyle = { overflowY: string; overscrollBehaviorY?: string };
+export type WheelNode = { parentElement: WheelNode | null; matches?: (sel: string) => boolean; scrollTop: number; scrollHeight: number; clientHeight: number };
+
+/**
+ * DESPACHO-17 WP4 (P1-14): ¿debe la rueda quedarse con el navegador (no se intercepta ni se amortigua)?
+ *  · dentro de un diálogo/chat/modal o de un control de formulario (NATIVE_WHEEL_SELECTOR);
+ *  · dentro de un contenedor con scroll propio que aún puede moverse en esa dirección;
+ *  · dentro de un contenedor con scroll propio y `overscroll-behavior: contain|none`: aunque esté al tope, la rueda
+ *    NO se encadena a la página (comportamiento nativo que antes se anulaba con preventDefault).
+ * Función pura sobre «nodos» mínimos para poder probarla sin navegador.
+ */
+export function keepsNativeWheel(start: unknown, dy: number, styleOf: (n: unknown) => WheelStyle, root: unknown, body: unknown): boolean {
+  for (let n = start as WheelNode | null; n && n !== body && n !== root; n = n.parentElement) {
+    if (n.matches?.(NATIVE_WHEEL_SELECTOR)) return true;
+    const cs = styleOf(n); const oy = cs.overflowY;
+    if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && n.scrollHeight > n.clientHeight + 1) {
+      const ob = cs.overscrollBehaviorY;
+      if (ob === 'contain' || ob === 'none') return true;
+      if (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) return true;
+    }
+  }
+  return false;
+}
+
 export function installSmoothScroll(): () => void {
   if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -22,16 +51,7 @@ export function installSmoothScroll(): () => void {
   const inOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   const maxY = () => Math.max(0, html.scrollHeight - window.innerHeight);
   const clamp = (v: number) => Math.max(0, Math.min(maxY(), v));
-  const scrollsItself = (el: Element | null, dy: number) => {
-    for (let n = el; n && n !== document.body && n !== html; n = n.parentElement) {
-      if ((n as HTMLElement).closest?.('[data-wheel-native]')) return true;
-      const cs = getComputedStyle(n); const oy = cs.overflowY;
-      if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1) {
-        if (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) return true;
-      }
-    }
-    return false;
-  };
+  const scrollsItself = (el: Element | null, dy: number) => el instanceof Element && keepsNativeWheel(el, dy, (n) => getComputedStyle(n as Element), html, document.body);
   // direccional: atrae con fuerza la sección que viene (AHEAD) y apenas la que quedó atrás (BEHIND, menos que un paso de rueda: nunca atrapa),
   // así un gesto corto dentro del hero (animación por scroll) no devuelve la página arriba
   const snapPoint = (y: number) => {
@@ -60,7 +80,8 @@ export function installSmoothScroll(): () => void {
   const onWheel = (e: WheelEvent) => {
     if (!fine.matches || e.ctrlKey || e.defaultPrevented || html.dataset.cxIntro !== undefined) return;
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
-    if (Math.abs(e.deltaX) > Math.abs(dy) || scrollsItself(e.target as Element, dy)) return;
+    if (Math.abs(e.deltaX) > Math.abs(dy)) return;
+    if (scrollsItself(e.target as Element, dy)) { if (active) { cancelAnimationFrame(raf); raf = 0; active = false; snapT0 = -1; } return; }   // el navegador manda: no se pelea con su scroll
     e.preventDefault();
     if (!active) { target = current = window.scrollY; active = true; last = performance.now(); }
     if (dy) dir = Math.sign(dy);

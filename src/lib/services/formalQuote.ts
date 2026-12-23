@@ -27,6 +27,12 @@ const money = (q: FormalQuote, n: number) => new Intl.NumberFormat(q.currency ==
 const dateStr = (q: FormalQuote, d: Date) => d.toLocaleDateString(q.lang === 'es' ? 'es-CO' : 'en-US', { day: '2-digit', month: 'long', year: 'numeric' });
 /** «$ 400.000» si el rango es un único valor; si no, «$ 400.000 – $ 520.000». */
 const rng = (q: FormalQuote, a: number, b: number) => (Math.round(a) === Math.round(b) ? money(q, a) : `${money(q, a)} – ${money(q, b)}`);
+/** Plazo: un solo valor si el mínimo y el máximo coinciden («4 días hábiles», no «4–4»); singular con 1. */
+export const deliveryText = (lang: FormalLang, d: [number, number]) => {
+  const [a, b] = d, one = a === b;
+  const unit = (n: number) => (lang === 'es' ? (n === 1 ? 'día hábil' : 'días hábiles') : n === 1 ? 'business day' : 'business days');
+  return `${one ? a : `${a}–${b}`} ${unit(one ? a : b)}`;
+};
 const shortUrl = (u: string) => u.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/$/, '');
 const validUntil = (q: FormalQuote) => new Date(q.date.getTime() + q.validDays * 86400000);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -63,7 +69,7 @@ export function formalText(q: FormalQuote, channel: 'whatsapp' | 'email' = 'what
   L.push('');
   L.push(`${b(t.total)}: ${rng(q, q.total.min, q.total.max)} ${q.currency}`);
   L.push(t.market[q.currency]);
-  if (q.delivery) L.push(`${t.delivery}: ${q.delivery[0]}–${q.delivery[1]} ${t.days}`);
+  if (q.delivery) L.push(`${t.delivery}: ${deliveryText(q.lang, q.delivery)}`);
   if (q.payment) L.push(`${t.payment}: ${q.payment}`);
   L.push(`${t.rounds}: ${q.rounds}`);
   if (q.includes.length) { L.push(''); L.push(`${b(t.includes)}:`); q.includes.forEach((x) => L.push(`• ${x}`)); }
@@ -132,7 +138,7 @@ ${rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="code">${esc(r.code)}</t
 </tbody></table>
 ${q.adjustments.length ? `<div class="adj">${t.adj}: ${esc(q.adjustments.join(' · '))}</div>` : ''}
 <div class="total"><span>${t.total}</span><div><b>${r2(q.total.min, q.total.max)}</b><small>${esc(t.market[q.currency])}</small></div></div>
-<div class="facts"><div><span>${t.delivery}</span>${q.delivery ? `${q.delivery[0]}–${q.delivery[1]} ${t.days}` : '—'}</div><div><span>${t.payment}</span>${esc(q.payment ?? '—')}</div><div><span>${t.rounds}</span>${esc(q.rounds)}</div></div>
+<div class="facts"><div><span>${t.delivery}</span>${q.delivery ? deliveryText(q.lang, q.delivery) : '—'}</div><div><span>${t.payment}</span>${esc(q.payment ?? '—')}</div><div><span>${t.rounds}</span>${esc(q.rounds)}</div></div>
 <div class="grid2">
   <div><h2>${t.includes}</h2>${col2(q.includes.length ? q.includes : ['—'])}</div>
   <div><h2>${t.config}</h2>${col2(q.config.length ? q.config.map(([k, v]) => `${k}: ${v}`) : ['—'])}</div>

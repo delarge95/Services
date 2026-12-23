@@ -11,7 +11,8 @@
  *  R5. Fuera de alcance → se dice con honestidad y se redirige (sin inventar).
  *  R6. La conversación recuerda el último servicio ("¿y con 10?").
  */
-import { urgenciaTexto, URGENCY_PCT } from '../quoteSummary';
+import { portfolioActions, portfolioReply } from './portfolioTool';
+import { pagoTexto, urgenciaTexto, URGENCY_PCT } from '../quoteSummary';
 import { SERVICES } from '../../../data/services/catalogCore';
 import { SERVICE_VARIABLES } from '../../../data/services/serviceVariables';
 import type { Currency } from '../../../data/services/types';
@@ -134,8 +135,8 @@ const qText = (id: string, vid: string, en: boolean) => {
 };
 const ROLE_EN: Record<string, string> = { 'Arte 3D': '3D art', 'Asset RT': 'Real-time assets', 'Dev Web 3D': '3D web development', 'IA aplicada': 'Applied AI', 'Consultoría': 'Consulting' };
 const GENERAL_EN: Record<string, string> = {
-  pago: '50% upfront to book the slot and 50% on delivery. Standard electronic invoicing. AI API/server costs are paid by the client (BYOK).',
-  proceso: 'Flow: you get an estimate here → short brief (reply in <24 h) → 50% deposit → production with progress updates → 2 revision rounds included → delivery + guide.',
+  pago: `${pagoTexto(true)} AI API/server costs are paid by the client (BYOK).`,
+  proceso: 'Flow: you get an estimate here → short brief (reply in <24 h) → deposit depending on the amount → production with progress updates → 2 revision rounds included → delivery + guide.',
   revisiones: '2 revision rounds are included. Out-of-scope changes are estimated and approved before any work: no surprises.',
   whitelabel: 'Yes, white-label work with agencies: you are the face to your client and I am your invisible technical team.',
   contacto: 'Write to 3d@alexwoodcock.me or use the WhatsApp button under the estimate. Replies in less than 24 h.',
@@ -176,6 +177,9 @@ export function basicReply(input: string, ctx: BasicContext): AssistantReply {
     return { text: [en ? rEn?.title ?? r.title : r.title, ...r.options.map((o) => `• ${lbl(o).label}: ${lbl(o).desc ?? ''}`)].join('\n'), actions: r.options.map((o) => openQuoteAction(o.id, {}, lbl(o).label)!).filter(Boolean), chips: [], source: 'rules' };
   }
 
+  // 2026-12-23 — portafolio y autor (antes caía en «no logré entender»); una pregunta de precio sigue yendo al motor
+  const work = !has(q, K.price) && !(en && has(q, K_EN.price)) ? portfolioReply(q, en ? 'en' : 'es') : null;
+  if (work) return { text: work, actions: portfolioActions(en ? 'en' : 'es'), chips: [], source: 'rules' };
   // R5 — fuera de alcance
   if ((has(q, K.offTopic) || (en && has(q, K_EN.offTopic))) && !mentioned) {
     return { text: T('Solo puedo ayudarte con los servicios de este cotizador (3D, web, video, imágenes e IA aplicada): precios, plazos, alcance y proceso. ¿Qué te gustaría cotizar?', 'I can only help with the services in this estimator (3D, web, video, images and applied AI): prices, timelines, scope and process. What would you like to estimate?'), actions: [], chips: chipsLines, source: 'rules' };
@@ -254,7 +258,8 @@ export function basicReply(input: string, ctx: BasicContext): AssistantReply {
       body = e.tareas.slice(0, 6).map((t) => `• ${t.tarea}: ${t.horas} h × ${fmtMoney(cur, t.tarifaHora)}/h (${t.rol})`).join('\n');
     }
     const enc = e.queLoEncarece.length ? T(`\nLo que más lo encarece: ${e.queLoEncarece.map((d) => `${d.variable.replace(/[¿?]/g, '')} (${d.ahorroTexto} menos si se reduce)`).join('; ')}.`, `\nWhat drives it up most: ${e.queLoEncarece.map((d) => `${qText(svcId, varIdOf(svcId, d.variable), true)} (${d.ahorroTexto} less if reduced)`).join('; ')}.`) : '';
-    const tarifas = en ? `${cur === 'COP' ? 'Domestic contract (COP)' : 'International contract (USD)'} rates, at the floor of the market range` : e.tarifas;
+    // WP6 (P1-5): sin calificar la posición de la tarifa en el rango de mercado (decisión del usuario pendiente)
+    const tarifas = en ? `${cur === 'COP' ? 'Domestic contract (COP)' : 'International contract (USD)'} rates` : e.tarifas;
     return { text: T(`Así se calcula ${name}:\n${body}\n${tarifas}; banda ±${e.bandaPct} %.${enc}`, `How ${name} is calculated:\n${body}\n${tarifas}; ±${e.bandaPct}% band.${enc}`), actions: [openQuoteAction(svcId, vals, openLbl)!].filter(Boolean), chips: en ? ['How can I make it cheaper?', "What's included?"] : ['¿Cómo lo hago más barato?', '¿Qué incluye?'], serviceId: svcId, vals, source: 'rules' };
   }
   if (asksCheaper) {

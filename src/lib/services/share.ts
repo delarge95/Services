@@ -41,13 +41,35 @@ export function encodeShare(s: ShareState): string {
   return p.toString();
 }
 
+/** Límites del enlace compartido (seguridad 2026-11-16): lo escribe cualquiera, así que se trata como entrada hostil. */
+export const SHARE_LIMITS = { maxSearch: 8000, maxKeys: 60, maxStr: 200, maxQty: 999 };
+
+/**
+ * Valores del enlace → solo un objeto plano de escalares (número finito, booleano o texto corto sin controles).
+ * Descarta arrays, objetos anidados, claves raras (`__proto__`, con espacios…) y cadenas enormes: un enlace
+ * manipulado no puede meter estructuras inesperadas en el estado ni texto arbitrario largo en la cotización.
+ */
+export function sanitizeShareVals(input: unknown): Record<string, number | string | boolean> {
+  const out: Record<string, number | string | boolean> = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  let n = 0;
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    if (n >= SHARE_LIMITS.maxKeys) break;
+    if (!/^[A-Za-z][\w-]{0,47}$/.test(k) || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (typeof v === 'number') { if (Number.isFinite(v)) { out[k] = v; n++; } continue; }
+    if (typeof v === 'boolean') { out[k] = v; n++; continue; }
+    if (typeof v === 'string' && v.length <= SHARE_LIMITS.maxStr) { out[k] = v.replace(/[\u0000-\u001F\u007F]/g, ''); n++; }
+  }
+  return out;
+}
+
 export function decodeShare(search: string): ShareState | null {
   try {
     const raw = search.startsWith('?') ? search.slice(1) : search;
-    if (!raw) return null;
+    if (!raw || raw.length > SHARE_LIMITS.maxSearch) return null;
     const p = new URLSearchParams(raw);
     const svc = p.get('svc');
-    if (!svc) return null;
+    if (!svc || !/^[A-Za-z0-9_-]{1,24}$/.test(svc)) return null;
     const urgRaw = p.get('urg') ?? 'none';
     const curRaw = p.get('cur') ?? 'USD';
     return {
@@ -55,8 +77,8 @@ export function decodeShare(search: string): ShareState | null {
       currency: curRaw === 'COP' ? 'COP' : 'USD',
       firstClient: p.get('fc') !== '0',
       urgency: (['none', '72h', '24h'].includes(urgRaw) ? urgRaw : 'none') as UrgencyId,
-      quantity: Math.max(1, Number(p.get('qty') ?? '1') || 1),
-      vals: p.get('v') ? (JSON.parse(b64uDecode(p.get('v')!)) as Record<string, number | string | boolean>) : {},
+      quantity: Math.min(SHARE_LIMITS.maxQty, Math.max(1, Math.floor(Number(p.get('qty') ?? '1')) || 1)),
+      vals: p.get('v') ? sanitizeShareVals(JSON.parse(b64uDecode(p.get('v')!))) : {},
     };
   } catch {
     return null;

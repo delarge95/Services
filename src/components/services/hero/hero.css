@@ -160,8 +160,8 @@ html, body { overflow-x: clip; }
 .ih-v34 .ih-count { transition: opacity .5s ease; }
 .ih-v34 .ih-count b { color: var(--ih-mute); font-weight: 500; margin: 0; }
 .ih-v34.loaded .ih-count { opacity: 0; }
-.ih-v34 .ih-skip { opacity: 0; pointer-events: none; transition: opacity .6s ease, border-color .25s, color .25s; }
-.ih-v34.skip-on .ih-skip { opacity: 1; pointer-events: auto; }
+/* DESPACHO-17 WP4: «Saltar intro» visible y operable desde el primer instante (antes aparecía a los 1,5 s). */
+.ih-v34 .ih-skip { opacity: 1; pointer-events: auto; transition: border-color .25s, color .25s; }
 /* el divisor: entra horizontal y gira 90° alrededor de su centro; las etiquetas, solo en vertical */
 .ih-divider { transform-origin: 50% 50%; }
 .ih-divider span { opacity: 0; transition: opacity .4s ease; }
@@ -199,3 +199,15 @@ html, body { overflow-x: clip; }
 .ih-seed { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--ih-ink); opacity: 0;
   transform: translate(-50%, -50%) scale(.2); pointer-events: none;
   box-shadow: 0 0 8px 1px color-mix(in srgb, var(--ih-ink) 70%, transparent), 0 0 26px 4px color-mix(in srgb, var(--ih-ink) 22%, transparent); }
+
+/* ══ DESPACHO-17 WP4 · portada visible sin esperar JS ni intro (auditoría P1-3) ════════════════════════
+   El titular, el subtítulo y los botones llegan en el HTML del servidor. Antes quedaban en opacidad 0 hasta
+   hidratar. Ahora solo se ocultan mientras corre (o está por correr) la intro: `data-cx-intro` lo pone un script
+   en línea de cotizador.astro únicamente cuando va a haber intro (primera visita, sin movimiento reducido).
+   Sin JS, con movimiento reducido, con ?intro=0 o ?svc=, el atributo no existe y el hero se ve de inmediato.
+   `data-seq` (lo fija IntroHero al empezar la intro) conserva la aparición escalonada posterior a la intro. */
+html:not([data-cx-intro]) .ih-hero:not([data-seq]) :is(.ih-kicker, .ih-sub, .ih-ctas, .ih-cue) { opacity: 1; translate: 0 0; }
+html:not([data-cx-intro]) .ih-hero:not([data-seq]) .ih-h1 { opacity: 1; }
+/* los botones son enlaces de ancla (funcionan sin JS) */
+a.ih-btn.ih-txt { background: none; border-color: transparent; backdrop-filter: none; padding-inline: 10px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--cx-border-strong); }
+a.ih-btn { display: inline-flex; align-items: center; gap: .4em; box-sizing: border-box; text-decoration: none; }

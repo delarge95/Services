@@ -48,13 +48,16 @@ export function LiveDemoView({ id, lang = 'es' }: { id: string; lang?: Lang }) {
         @keyframes ld-pulse { 50% { opacity: .3; } }
         .ld-h { margin: 6px 0 4px; font-size: 19px; color: var(--cx-text); }
         .ld-sub { margin: 0 0 12px; font-size: 13px; color: var(--cx-muted); line-height: 1.5; max-width: 70ch; }
+        .ld-note { margin: -6px 0 12px; font-size: 12px; color: var(--cx-muted); line-height: 1.45; }
         .ld-stage { border-radius: 14px; overflow: hidden; }
+        .ld-stage:focus-within { outline: 2px solid var(--cx-accent); outline-offset: 2px; }
         .ld-loop .ps-title, .ld-loop .ps-lore { display: none; }
         @media (prefers-reduced-motion: reduce) { .ld-kicker i { animation: none; } }
       `}</style>
-      <span className="ld-kicker"><i aria-hidden="true" />{lang === 'en' ? 'Live demo' : 'Demo en vivo'}</span>
+      <span className="ld-kicker"><i aria-hidden="true" />{lang === 'en' ? 'Live demo · own prototype' : 'Demo en vivo · prototipo propio'}</span>
       <h3 className="ld-h">{L(d.title)}</h3>
       <p className="ld-sub">{L(d.sub)}</p>
+      <p className="ld-note">{lang === 'en' ? 'Own technical demo: it shows the technique, not work delivered to a client.' : 'Demo técnica propia: muestra la técnica, no un trabajo entregado a un cliente.'}</p>
       <div className={`ld-stage${d.kind === 'loop' ? ' ld-loop' : ''}`}>
         {d.kind === 'loop'
           ? <Suspense fallback={<div style={{ height: 420, background: '#07080a' }} />}><Preshow lang={lang} height={420} onStart={() => {}} /></Suspense>

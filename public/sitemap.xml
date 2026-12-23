@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sitemap de https://services.alexwoodcock.me/ (cotizador ES + EN). Se publica en la raíz del repo Services
+     mediante scripts/export-cotizador.mjs. Actualiza la fecha lastmod cuando cambie el contenido de las páginas. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://services.alexwoodcock.me/cotizador/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://services.alexwoodcock.me/cotizador/" />
+    <xhtml:link rel="alternate" hreflang="es-CO" href="https://services.alexwoodcock.me/cotizador/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://services.alexwoodcock.me/cotizador/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://services.alexwoodcock.me/cotizador/en/" />
+  </url>
+  <url>
+    <loc>https://services.alexwoodcock.me/cotizador/en/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://services.alexwoodcock.me/cotizador/" />
+    <xhtml:link rel="alternate" hreflang="es-CO" href="https://services.alexwoodcock.me/cotizador/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://services.alexwoodcock.me/cotizador/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://services.alexwoodcock.me/cotizador/en/" />
+  </url>
+</urlset>

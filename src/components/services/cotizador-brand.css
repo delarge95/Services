@@ -28,6 +28,9 @@
       roto), 10 % naranja (acciones, precio, selección). El azul es <5 %: solo señales.
    4. El naranja nunca se usa para estados de error (rojo propio) ni para texto largo.
    Fondo: retícula técnica + resplandor (sustituye el "confeti" de cubos) */
+/* envoltorio del chat en <body>: hereda los tokens de .cx-root, sin su fondo */
+.cx-chat-host { position: relative; z-index: 60; }
+.cx-root.cx-chat-host::before { display: none; }
 .cx-root::before {
   content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background:
@@ -216,3 +219,55 @@
 html[data-cx-intro] .cx-brand-neg { opacity: 0; }
 html[data-cx-intro] .cx-brand-src { opacity: 1; }
 @media print { .cx-brand-neg { display: none; } .cx-brand-src { opacity: 1; } }
+
+/* ═══════════════════════════════════════════════════════════════
+   DESPACHO-17 · WP3 (2026-11-15) — accesibilidad, contraste AA y resultado en móvil
+   ═══════════════════════════════════════════════════════════════ */
+
+/* P1-11 · Contraste de texto ≥ 4,5:1 (WCAG AA). Fuente de verdad de --cx-muted / --cx-faint / --cx-ok.
+   Se repite el selector (.cx-root.cx-root) para vencer, por especificidad, a las definiciones de tema que
+   CotizadorRedesign.tsx y cotizador.astro inyectan después de esta hoja. Comprobado por test
+   (src/lib/services/__tests__/wp3Cotizador.test.ts): cada par token/fondo se calcula con la fórmula WCAG.
+   Claro: --cx-faint #5f6b7a = 5,01:1 sobre #f4f6f9 (antes #8792a2 = 2,91:1).
+   Oscuro: --cx-faint #868d98 = 5,41:1 sobre #14161a (antes #6c737e = 3,79:1). */
+.cx-root.cx-root { --cx-muted: #556070; --cx-faint: #5f6b7a; --cx-ok: #0f7b3d; }
+html[data-cx-theme='dark'] .cx-root.cx-root, .cx-root.cx-root[data-theme='dark'] { --cx-muted: #9aa1ab; --cx-faint: #868d98; --cx-ok: #34d399; }
+@media print { .cx-root.cx-root { --cx-muted: #555; --cx-faint: #666; --cx-ok: #0f7b3d; } }
+
+/* P1-10 · Deslizador y interruptores: foco visible y zona táctil.
+   El foco global ya cubre [tabindex]/button; aquí se asegura que no lo recorte el contenedor. */
+.cx-slider { border-radius: 8px; outline-offset: 4px; }
+.cx-slider:focus-visible { outline: 2px solid var(--cx-accent) !important; }
+.cx-slider:focus-visible .cx-slider-knob { box-shadow: 0 0 0 4px var(--cx-accent-soft), var(--cx-shadow-knob); }
+.cx-switch:focus-visible { outline: 2px solid var(--cx-accent) !important; outline-offset: 3px; }
+/* Interruptor activo: el color de acento ya contrasta ≥ 3:1 con la tarjeta (componente de interfaz, WCAG 1.4.11) */
+.cx-switch[aria-checked='true'] { box-shadow: inset 0 0 0 1px var(--cx-accent); }
+
+/* P1-8 · Renglón fijo con el rango de precio sobre la configuración, solo en móvil (el panel de resultado queda tras los controles).
+   Pegajoso bajo la barra superior (69 px medidos a 375 px) para que el rango se vea mientras se ajustan los controles. */
+.cx-m-price { display: none; }
+@media (max-width: 768px) {
+  .cx-m-price {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; position: sticky; top: 70px; z-index: 40;
+    margin: 0 -2px; padding: 10px 14px; border: 1px solid var(--cx-accent-border); border-left-width: 3px;
+    background: color-mix(in srgb, var(--cx-card-solid) 94%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: var(--cx-shadow-card);
+  }
+  .cx-m-price-label { flex: 1 0 100%; font: 500 10.5px/1.2 var(--cx-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cx-accent); }
+  .cx-m-price-range { font: 700 clamp(1.25rem, 6.2vw, 1.6rem)/1.1 var(--cx-display); letter-spacing: -.02em; color: var(--cx-text); font-variant-numeric: tabular-nums; }
+  .cx-m-price-cur { font: 500 11px var(--cx-mono); letter-spacing: .14em; color: var(--cx-muted); }
+}
+@media print { .cx-m-price { display: none !important; } }
+/* P1-8: la barra superior ya es pegajosa en móvil y trae su propio «Atrás»; el botón flotante duplicado tapaba el contenido
+   (fila de urgencia/descuento). Se oculta solo en móvil; el botón y su CSS se conservan. */
+@media (max-width: 768px) { .cx-navback-float { display: none !important; } }
+
+/* P1-10 / WCAG 2.3.3 · movimiento reducido: sin transiciones ni animaciones decorativas en los componentes del cotizador
+   (deslizador, interruptores, tarjetas, precio, menú, destello del eyebrow). */
+@media (prefers-reduced-motion: reduce) {
+  .cx-root *, .cx-root *::before, .cx-root *::after {
+    animation-duration: .001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+  }
+  .cx-eyebrow::before { animation: none !important; }
+}

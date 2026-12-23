@@ -1,0 +1,189 @@
+---
+/**
+ * _CotizadorPage.astro — Documento completo del cotizador, compartido por las dos rutas indexables (2026-11-16):
+ *   ES  src/pages/cotizador.astro     → /cotizador/
+ *   EN  src/pages/cotizador/en.astro  → /cotizador/en/
+ * El guion bajo evita que Astro lo publique como ruta. Todo lo que había en cotizador.astro (DESPACHO-17: OG, canonical,
+ * JSON-LD del motor, scripts de intro y tema, variables de tema) sigue aquí sin cambios de comportamiento; se añade
+ * idioma por ruta, hreflang recíprocos, grafo JSON-LD ampliado y un bloque SSR rastreable (servicios, proceso, FAQ).
+ */
+import '../../styles/tokens.css';
+import '../../styles/price.css';
+import { CotizadorRedesign } from '../../components/services/CotizadorRedesign';
+import { META, PAGE_URLS, PAGE_PATHS, OG_IMAGES, HREFLANG, COPY, PROTOTYPE_URL, PROFILE_LINKS, catalogFor, stepsFor, faqFor, jsonLdFor } from './_seo';
+import type { SeoLang } from './_seo';
+
+interface Props { lang: SeoLang }
+const { lang } = Astro.props;
+const other: SeoLang = lang === 'es' ? 'en' : 'es';
+const m = META[lang];
+const c = COPY[lang];
+const HOLYBRO = `${import.meta.env.BASE_URL}cotizador/models/holybro-x500.glb`;   // = HOLYBRO_URL de holybro.ts (importarlo aquí arrastraría three.js)
+const PAGE_URL = PAGE_URLS[lang];
+const OG_IMAGE = OG_IMAGES[lang];
+const JSON_LD = jsonLdFor(lang);
+const families = catalogFor(lang);
+const steps = stepsFor(lang);
+const faq = faqFor(lang);
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/cotizador/favicon.svg" />
+    <link rel="apple-touch-icon" href="/cotizador/favicon.svg" />
+    <meta name="theme-color" content="#0a0b0d" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Michroma&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    {/* 2026-12-23: el modelo del hero se descarga a la vez que el código (antes esperaba al motor 3D) */}
+    <link rel="preload" as="fetch" href={HOLYBRO} crossorigin="anonymous" fetchpriority="low" />
+    <title>{m.title}</title>
+    <meta name="description" content={m.description} />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="author" content="Alex Woodcock" />
+    <link rel="canonical" href={PAGE_URL} />
+    {/* hreflang recíprocos: las dos rutas declaran el mismo conjunto (cada una se incluye a sí misma). */}
+    {HREFLANG.map((h) => <link rel="alternate" hreflang={h.hreflang} href={h.href} />)}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Alex Woodcock" />
+    <meta property="og:title" content={m.title} />
+    <meta property="og:description" content={m.description} />
+    <meta property="og:url" content={PAGE_URL} />
+    <meta property="og:image" content={OG_IMAGE} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={m.ogAlt} />
+    <meta property="og:locale" content={m.ogLocale} />
+    <meta property="og:locale:alternate" content={m.ogLocaleAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={m.title} />
+    <meta name="twitter:description" content={m.description} />
+    <meta name="twitter:image" content={OG_IMAGE} />
+    <meta name="twitter:image:alt" content={m.ogAlt} />
+    <script is:inline type="application/ld+json" set:html={JSON_LD}></script>
+    <script is:inline>
+      /* Ciclo 32 — pantalla de inicio: se decide ANTES del primer pintado (sin destello de la página).
+         Sin intro si el usuario pidió menos movimiento o vuelve con el historial a un paso del wizard. */
+      try {
+        var hs = history.state;
+        var back = hs && hs.cx === 'cotizador' && (hs.level > 1 || hs.config);
+        /* ?intro=0 abre directo en el hero (QA y enlaces directos) */
+        if (/[?&]intro=0(&|$)/.test(location.search)) back = true;
+        /* DESPACHO-17 P0-1: enlace compartido (?svc=…&cur=&fc=&urg=&qty=&v=) → sin velo. Mismo criterio que
+           decodeShare (share.ts): sin `svc` no hay estado que restaurar, así que solo `svc=` cuenta. */
+        if (/[?&]svc=[^&]/.test(location.search)) back = true;
+        /* 2026-12-23: la intro se ve una vez por sesión; al volver (p. ej. desde TwinSight) se entra directo */
+        if (!/[?&]introAt=/.test(location.search) && sessionStorage.getItem('cx-intro') === '1') back = true;
+        if (!back && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.dataset.cxIntro = 'pre';
+      } catch (e) { /* sin intro */ }
+      /* red de seguridad: si la isla no llega a montar, nunca dejar la página a oscuras */
+      setTimeout(function () { var d = document.documentElement.dataset; if (d.cxIntro === 'pre') delete d.cxIntro; }, 4000);
+    </script>
+    <script is:inline>
+      /* Tema ANTES del primer pintado (evita flash blanco en modo oscuro). */
+      try {
+        var t = localStorage.getItem('cx-theme');
+        if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.cxTheme = t;
+        document.documentElement.style.background = t === 'dark' ? '#0a0b0d' : '#f4f6f9';
+      } catch (e) { /* sin almacenamiento */ }
+    </script>
+    <style is:global>
+      html { background: #f4f6f9; }
+      html[data-cx-theme='dark'] { background: #0a0b0d; --cx-bg: #0a0b0d; --cx-card: rgba(20,22,26,0.78); --cx-card-solid: #14161a; --cx-tile: #1c1f24; --cx-text: #f2f3f5; --cx-muted: #9aa1ab; --cx-faint: #6c737e; --cx-border: rgba(242,243,245,0.08); --cx-border-strong: rgba(242,243,245,0.16); --cx-soft: rgba(242,243,245,0.08); --cx-accent: #ff7a3d; --cx-accent-hover: #ff9566; --cx-accent-soft: rgba(255,122,61,0.12); --cx-accent-border: rgba(255,122,61,0.38); --cx-shadow-card: 0 1px 0 rgba(242,243,245,0.03) inset, 0 12px 32px -16px rgba(0,0,0,0.8); --cx-shadow-hover: 0 1px 0 rgba(242,243,245,0.05) inset, 0 24px 48px -22px rgba(255,122,61,0.30); --cx-shadow-knob: 0 2px 8px rgba(0,0,0,0.6); --cx-obj-shadow: rgba(0,0,0,0.7); --cx-on-accent: #1a0a02; --cx-accent-2: #ffb547; --cx-signal: #67d4ff; --cx-signal-soft: rgba(103,212,255,0.10); --cx-glow: rgba(255,122,61,0.11); --cx-glow-2: rgba(103,212,255,0.06); --cx-grid: rgba(242,243,245,0.04);
+
+        }
+      /* Ciclo 10 — refuerzo del fondo SIN JS a nivel body: el inline claro es el
+         default de SSR; en oscuro la regla !important lo corrige ANTES de que la
+         isla hidrate (el inline pierde contra !important). */
+      html[data-cx-theme='light'] body { background: #f4f6f9 !important; }
+      html[data-cx-theme='dark'] body { background: #0a0b0d !important; }
+      /* Vars de tema a nivel documento: nunca dependen de la hidratación del isla */
+      html[data-cx-theme='light'] {
+        --cx-bg: #f4f6f9; --cx-card: rgba(255,255,255,0.86); --cx-card-solid: #ffffff;
+        --cx-tile: #eaeef3; --cx-text: #0e1726; --cx-muted: #556070; --cx-faint: #8792a2;
+        --cx-border: rgba(14,23,38,0.09); --cx-border-strong: rgba(14,23,38,0.17); --cx-soft: rgba(14,23,38,0.06);
+        --cx-accent: #c4400d; --cx-accent-hover: #a3350a; --cx-accent-soft: rgba(196,64,13,0.09);
+        --cx-accent-border: rgba(196,64,13,0.30);
+        --cx-shadow-card: 0 1px 2px rgba(14,23,38,0.05), 0 10px 28px -14px rgba(14,23,38,0.14); --cx-shadow-hover: 0 2px 4px rgba(14,23,38,0.05), 0 20px 44px -20px rgba(196,64,13,0.38);
+        --cx-shadow-knob: 0 2px 8px rgba(14,23,38,0.18); --cx-obj-shadow: rgba(14,23,38,0.16); --cx-on-accent: #ffffff; --cx-accent-2: #f59e0b; --cx-signal: #0369a1; --cx-signal-soft: rgba(3,105,161,0.08); --cx-glow: rgba(196,64,13,0.09); --cx-glow-2: rgba(3,105,161,0.07); --cx-grid: rgba(14,23,38,0.045);
+
+        }
+      html[data-cx-theme='dark'] {
+        --cx-bg: #0a0b0d; --cx-card: rgba(24,22,20,0.72); --cx-card-solid: #191715;
+        --cx-tile: #24211e; --cx-text: #f4f1ea; --cx-muted: #a59f94; --cx-faint: #6f6a61;
+        --cx-border: rgba(244,241,234,0.08); --cx-border-strong: rgba(244,241,234,0.16); --cx-soft: rgba(244,241,234,0.10);
+        --cx-accent: #ff7a3d; --cx-accent-hover: #ff9566; --cx-accent-soft: rgba(255,122,61,0.13);
+        --cx-accent-border: rgba(255,122,61,0.38);
+        --cx-shadow-card: 0 1px 0 rgba(255,255,255,0.03) inset, 0 12px 32px -16px rgba(0,0,0,0.7); --cx-shadow-hover: 0 1px 0 rgba(255,255,255,0.05) inset, 0 24px 48px -20px rgba(255,122,61,0.30);
+        --cx-shadow-knob: 0 2px 8px rgba(0,0,0,0.6); --cx-obj-shadow: rgba(0,0,0,0.65);
+      }
+      /* Bloque SSR rastreable (2026-11-16): al pie, plegado en <details>; no aparece en la impresión/PDF de la cotización. */
+      .cxseo { max-width: 1240px; box-sizing: border-box; margin: 0 auto; padding: 28px 20px 96px; font-family: Inter, system-ui, sans-serif; color: var(--cx-text, #0e1726); font-size: 14px; line-height: 1.55; }
+      .cxseo h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.01em; }
+      .cxseo h3 { margin: 16px 0 6px; font-size: 14px; }
+      .cxseo p { margin: 0 0 10px; color: var(--cx-muted, #556070); max-width: 78ch; }
+      .cxseo details { border-top: 1px solid var(--cx-border-strong, rgba(14,23,38,0.17)); }
+      .cxseo summary { cursor: pointer; padding: 12px 0; min-height: 44px; box-sizing: border-box; font-weight: 600; }
+      .cxseo summary:focus-visible, .cxseo a:focus-visible { outline: 2px solid var(--cx-accent, #c4400d); outline-offset: 2px; }
+      .cxseo ul, .cxseo ol, .cxseo dl { margin: 0 0 14px; padding-left: 20px; color: var(--cx-muted, #556070); }
+      .cxseo dl { padding-left: 0; }
+      .cxseo li { margin-bottom: 8px; }
+      .cxseo li strong, .cxseo dt { color: var(--cx-text, #0e1726); font-weight: 600; }
+      .cxseo dt { margin-top: 10px; }
+      .cxseo dd { margin: 2px 0 0; }
+      .cxseo small { display: block; font-size: 12.5px; color: var(--cx-faint, #8792a2); }
+      .cxseo nav { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-top: 12px; border-top: 1px solid var(--cx-border-strong, rgba(14,23,38,0.17)); }
+      .cxseo a { display: inline-flex; align-items: center; min-height: 44px; color: var(--cx-text, #0e1726); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+      @media print { .cxseo { display: none !important; } }
+    </style>
+  </head>
+  <body style="margin:0; font-family:-apple-system,'Segoe UI',Inter,system-ui,sans-serif; background:#f4f6f9;">
+    <CotizadorRedesign client:load lang={lang} />
+    <section class="cxseo" data-noprint aria-label={c.aria}>
+      <h2>{c.h2}</h2>
+      <p>{c.intro}</p>
+      <details>
+        <summary>{c.servicesSummary}</summary>
+        {families.map((f) => (
+          <>
+            <h3>{f.label}</h3>
+            <ul>
+              {f.services.map((s) => (
+                <li>
+                  <strong>{s.name}</strong>: {s.desc}
+                  {s.includes.length > 0 && <small>{c.includes}: {s.includes.join(' · ')}</small>}
+                </li>
+              ))}
+            </ul>
+          </>
+        ))}
+      </details>
+      <details>
+        <summary>{c.processSummary}</summary>
+        <ol>
+          {steps.map((s) => <li><strong>{s.title}.</strong> {s.desc}</li>)}
+        </ol>
+      </details>
+      <details>
+        <summary>{c.faqSummary}</summary>
+        <dl>
+          {faq.map((f) => (<><dt>{f.q}</dt><dd>{f.a}</dd></>))}
+        </dl>
+      </details>
+      <nav aria-label={c.linksLabel}>
+        <a href={PAGE_PATHS[other]} hreflang={other} lang={other}>{c.other}</a>
+        <a href={PROTOTYPE_URL}>{c.prototype}</a>
+        {PROFILE_LINKS.map((l) => <a href={l.href} rel="me noopener">{l.label}</a>)}
+      </nav>
+    </section>
+    <script>
+      /* DESPACHO-17 P1-1: analítica sin cookies; inactiva mientras ANALYTICS_ENDPOINT esté vacío. */
+      import { initAnalytics } from '../../lib/services/analytics';
+      initAnalytics(window);
+    </script>
+  </body>
+</html>

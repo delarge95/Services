@@ -15,7 +15,7 @@ import type { ServiceDef } from '../../../data/services/catalogCore';
 import { SERVICE_VARIABLES } from '../../../data/services/serviceVariables';
 import { SERVICE_ROOTS, serviceValsFromAnswers } from '../../../data/services/serviceBranches';
 import { computeQuoteContinuous, breakdownContinuous } from '../../../data/services/continuousQuote';
-import { RATE_CLASSES, RATE_POSITION } from '../../../data/services/rateCard';
+import { RATE_CLASSES } from '../../../data/services/rateCard';
 import type { Currency, RateClass } from '../../../data/services/types';
 import { normalize } from './chatIntents';
 import { VARS_EN } from '../../../data/services/i18n';
@@ -156,10 +156,10 @@ function whyAnswer(svcId: string, vals: Record<string, Val>, ctx: AssistantConte
   const lines = breakdownContinuous(svcId, vals, ctx.currency).sort((a, b) => b.cost - a.cost);
   const svc = SERVICES.find((s) => s.id === svcId)!;
   const total = lines.reduce((a, l) => a + l.cost, 0);
-  const pos = RATE_POSITION[ctx.currency] === 0 ? 'en el piso del rango de mercado' : 'dentro del rango de mercado';
   const body = lines.slice(0, 6).map((l) => `• ${l.nameEs}: ${l.hours} h × ${fmt(ctx.currency, l.rate)}/h (${RATE_CLASSES[l.rateClass as RateClass].labelEs})`).join('\n');
   return `Así sale el precio de ${displayName(svc)} (punto central ≈ ${fmt(ctx.currency, ctx.currency === 'COP' ? Math.round(total / 1000) * 1000 : Math.round(total))}):\n${body}\n`
-    + `Tarifas ${ctx.currency === 'COP' ? 'de contrato nacional (COP)' : 'de contrato internacional (USD)'}, ${pos}. `
+    // WP6 (P1-5): se explica por alcance y horas; no se califica la posición de la tarifa en el rango de mercado
+    + `Tarifas ${ctx.currency === 'COP' ? 'de contrato nacional (COP)' : 'de contrato internacional (USD)'}. `
     + `El rango suma ±${Math.round((computeQuoteContinuous(svcId, vals, ctx.currency)?.spreadPct ?? 15))} % por incertidumbre de alcance.`;
 }
 

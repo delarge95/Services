@@ -4,31 +4,53 @@
  * Preview 3D interactiva que cambia con los sliders + i18n ES/EN (ciclo 2.1).
  */
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, lazy, Suspense, Component } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction, ReactNode } from 'react';
 import { ROOT_OPTIONS, WEB3D_LEVEL2, WEB3D_BRANCHES, sliderDefault } from '../../data/services/decisionTree';
 import type { TreeQuestion, TreeBranch, TreeOption } from '../../data/services/decisionTree';
 import { planFromTreeAnswers } from '../../data/services/treeToQuote';
 import { SERVICE_ROOTS, buildServiceBranch } from '../../data/services/serviceBranches';
 import { Diagram, MediaVisual } from './OptionVisuals';
-import { ShowcaseScene } from './ShowcaseScene';
 import { ShowcaseStrip } from './ShowcaseStrip';
+import { TwinSightFeature } from './TwinSightFeature';
+import { AboutSection } from './AboutSection';
 import { GoalPlates } from './GoalPlates';
 import { IntroHero } from './hero/IntroHero';
-import { CaseStudyView } from './CaseStudyView';
-import { LiveDemoView, LIVE_DEMOS } from './LiveDemoView';
-import { CASE_STUDIES } from '../../data/services/caseStudies';
+import { TrustFooter } from './TrustFooter';
+import { CASE_STUDIES, caseBadge } from '../../data/services/caseStudies';
 import type { WizardQuotePlan } from '../../data/services/treeToQuote';
 import { EN, TREE_EN, VARS_EN, CATALOG_EN } from '../../data/services/i18n';
 import { SERVICE_ROOTS_EN, TREE_SHARED_EN } from '../../data/services/i18nMore';
 import type { Lang } from '../../data/services/i18n';
 import { BRAND } from '../../data/services/branding';
+import { unitLabel } from '../../lib/services/unitLabel';
 // ciclo 13: polyLabel se importa para la caption del detail (el contador de
 // tris ya no flota como overlay sobre el canvas — vive en "Boceto — … · ≈ 4k tris")
 import { VARIANT_SLOTS, SLOT_DEFAULT_COLORS, polyLabel } from './previewConstants';
 import LazyModelPreview from './LazyModelPreview';
 import type { PreviewMode, VariantSlotsState } from './previewConstants';
 import { TreeIcon, ChatIcon, MailIcon, GearIcon, InfoIcon, ExternalIcon, SparkIcon } from './icons';
+
+/* DESPACHO-17 WP4 (P1-7 / P1-14): las piezas con three.js de los niveles 2-3 (escenas, caso TwinSight, demos en vivo) ya
+   no viajan en el bundle inicial: se descargan en su propio chunk al montarse. `IntroHero` (portada) se importa de forma
+   estática para que titular y botones salgan en el HTML del servidor; su motor three.js y el GLB se descargan a pedido
+   dentro del propio IntroHero (`loadEngineDeps`). */
+const ShowcaseScene = lazy(() => import('./ShowcaseScene').then((m) => ({ default: m.ShowcaseScene })));
+const CaseStudyView = lazy(() => import('./CaseStudyView').then((m) => ({ default: m.CaseStudyView })));
+const LiveDemoView = lazy(() => import('./LiveDemoView').then((m) => ({ default: m.LiveDemoView })));
+/** Ids con demo en vivo (insignia del nivel 2). Espejo de las claves de `LIVE_DEMOS` (LiveDemoView.tsx): importar esa
+ *  constante arrastraría al bundle inicial la escena three.js; `GuidedWizard.test.ts` verifica que no se desincronicen. */
+export const LIVE_DEMO_IDS: readonly string[] = ['RTA-03', 'WEB-07', 'VFX-04'];
+const lazyBox = (h: number) => <div style={{ minHeight: h }} aria-hidden="true" />;
+/** Si un chunk diferido no llega (red intermitente) se omite esa pieza en vez de tumbar todo el cotizador. */
+class ChunkGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+function Lazy({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }) {
+  return <ChunkGuard><Suspense fallback={fallback}>{children}</Suspense></ChunkGuard>;
+}
 
 type Answers = Record<string, string | number | boolean>;
 
@@ -245,7 +267,10 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
           </div>
           </section>
           {/* ciclo 31 (auditoría de marketing): trabajo real visible desde la portada */}
-          {rootChoice !== 'no-se' && <ShowcaseStrip lang={en ? 'en' : 'es'} />}
+          {/* 2026-12-23: portada = portafolio. TwinSight es el proyecto principal; después, el resto del trabajo y quién soy */}
+          {rootChoice !== 'no-se' && <><TwinSightFeature lang={en ? 'en' : 'es'} /><ShowcaseStrip lang={en ? 'en' : 'es'} /><AboutSection lang={en ? 'en' : 'es'} /></>}
+          {/* DESPACHO-17 WP4 (P0-3): quién hay detrás, al final de la portada */}
+          <div className="pf-wide"><TrustFooter lang={lang} profile={rootChoice === 'no-se'} /></div>
         </div>
       )}
 
@@ -305,8 +330,8 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
                   <TreeIcon name={o.icon ?? ''} size={22} /><span className="cx-ico-over" aria-hidden="true"><TreeIcon name={o.icon ?? ''} size={22} /></span>
                 </span>
                 <strong style={{ fontSize: 17, fontWeight: 700, color: 'var(--cx-text)', letterSpacing: '-0.01em' }}>{en ? SERVICE_ROOTS_EN[rootChoice]?.options[o.id]?.label ?? o.label : o.label}</strong>
-                {CASE_STUDIES[o.id] && <span className="cx-case-badge">{en ? 'Real case inside' : 'Con caso real'}</span>}
-                {!CASE_STUDIES[o.id] && LIVE_DEMOS[o.id] && <span className="cx-case-badge">{en ? 'Live demo inside' : 'Con demo en vivo'}</span>}
+                {CASE_STUDIES[o.id] && <span className="cx-case-badge">{caseBadge(CASE_STUDIES[o.id], en ? 'en' : 'es')}</span>}
+                {!CASE_STUDIES[o.id] && LIVE_DEMO_IDS.includes(o.id) &&<span className="cx-case-badge">{en ? 'Live demo inside' : 'Con demo en vivo'}</span>}
                 <span style={{ fontSize: 13, color: 'var(--cx-muted)', lineHeight: 1.45 }}>{en ? SERVICE_ROOTS_EN[rootChoice]?.options[o.id]?.desc ?? o.desc : o.desc}</span>
               </button>
             ))}
@@ -384,9 +409,9 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
           </p>
 
           {/* ciclo 27: caso real interactivo (TwinSight X500) para los servicios que lo tienen */}
-          {branch.id.startsWith('svc:') && CASE_STUDIES[subChoice] && <CaseStudyView cs={CASE_STUDIES[subChoice]} lang={lang} />}
+          {branch.id.startsWith('svc:') && CASE_STUDIES[subChoice] && <Lazy fallback={lazyBox(320)}><CaseStudyView cs={CASE_STUDIES[subChoice]} lang={lang} /></Lazy>}
           {/* ciclo 32: demo en vivo donde ningún caso real encaja (modelo animado, catálogo 3D) */}
-          {branch.id.startsWith('svc:') && !CASE_STUDIES[subChoice] && LIVE_DEMOS[subChoice] && <LiveDemoView id={subChoice} lang={en ? 'en' : 'es'} />}
+          {branch.id.startsWith('svc:') && !CASE_STUDIES[subChoice] && LIVE_DEMO_IDS.includes(subChoice) && <Lazy fallback={lazyBox(320)}><LiveDemoView id={subChoice} lang={en ? 'en' : 'es'} /></Lazy>}
           <div className="cx-qblock" data-snap data-snap-offset="70" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
             {branch.questions.filter(q => (!q.advanced || showAdvanced) && (!q.showWhen || q.showWhen(answers))).map((q) => (
               <QuestionCard key={q.id} q={q} answers={answers} onAnswer={set} lang={lang} branchId={branch.id} />
@@ -599,7 +624,7 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
 
       {/* CARDS */}
       {/* ciclo 26: vista 3D en vivo de la opción señalada/elegida */}
-      {q.type === 'cards' && q.choicePreview && <ShowcaseScene kind={q.choicePreview === 'interaction' ? 'interaction' : 'app-type'} selected={typeof current === 'string' ? current : undefined} hovered={hoverOpt} lang={lang} height={current === 'juego' ? 470 : undefined} />}
+      {q.type === 'cards' && q.choicePreview && <Lazy fallback={lazyBox(current === 'juego' ? 470 : 300)}><ShowcaseScene kind={q.choicePreview === 'interaction' ? 'interaction' : 'app-type'} selected={typeof current === 'string' ? current : undefined} hovered={hoverOpt} lang={lang} height={current === 'juego' ? 470 : undefined} /></Lazy>}
       {/* ciclo 26: asset producido de la opción elegida (cuando exista) */}
       {q.type === 'cards' && (() => { const o = q.options?.find(x => x.id === current && x.visual); return o?.visual ? <MediaVisual v={o.visual} /> : null; })()}
       {q.type === 'cards' && q.options && (
@@ -714,7 +739,7 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
                   const av = answers[adv.id];
                   const shownAdv = typeof av === 'number' ? av : adv.defaultFrom?.(answers) ?? adv.defaultValue ?? adv.min ?? 1;
                   return (<>
-                    <div style={{ font: '600 13px var(--cx-mono, monospace)', color: 'var(--cx-accent)' }}>{shownAdv}{adv.unit ? ` ${adv.unit}` : ''}</div>
+                    <div style={{ font: '600 13px var(--cx-mono, monospace)', color: 'var(--cx-accent)' }}>{shownAdv}{adv.unit ? ` ${unitLabel(Number(shownAdv), adv.unit)}` : ''}</div>
                     <input type='range' min={adv.min || 1} max={adv.max || 5} step={adv.step || 1}
                       value={typeof av === 'number' ? av : adv.defaultFrom?.(answers) ?? adv.defaultValue ?? adv.min ?? 1}
                       onChange={e => onAnswer(adv.id, Number(e.target.value))}
@@ -832,7 +857,7 @@ function SliderWithPreview({ branchId, questionId, label, config, value, onChang
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <strong style={{ fontSize: 24, fontWeight: 700, color: 'var(--cx-accent)', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>
           {shown}{config.preview === 'assembly' && value >= config.max ? '+' : ''}
-          <span style={{ fontSize: 14, color: 'var(--cx-muted)', fontWeight: 400, marginLeft: 6 }}>{unit}</span>
+          <span style={{ fontSize: 14, color: 'var(--cx-muted)', fontWeight: 400, marginLeft: 6 }}>{unitLabel(shown, unit)}</span>
         </strong>
         {tierHint && (
           <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cx-accent)', background: 'var(--cx-accent-soft)', padding: '2px 10px', borderRadius: 6 }}>
@@ -846,12 +871,13 @@ function SliderWithPreview({ branchId, questionId, label, config, value, onChang
           fuera, el navegador iniciaba SELECCIÓN DE TEXTO (cursor de
           bloqueo) y el slider no respondía — userSelect none + preventDefault */}
       <div
-        style={{ position: 'relative', padding: '14px 0', cursor: 'pointer', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
+        className="cx-wz-slider" /* 2026-11-16: zona táctil de 44 px (antes 34) y foco visible, ver cotizador-brand.css */
+        style={{ position: 'relative', padding: '19px 0', margin: '-5px 0', cursor: 'pointer', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
         // ciclo 23: slider accesible (antes un div mudo sin teclado ni lector de pantalla)
         role="slider" tabIndex={0}
         aria-label={qEn?.question ?? label ?? questionId}
         aria-valuemin={config.min} aria-valuemax={config.max} aria-valuenow={value}
-        aria-valuetext={`${Math.round(value * 10) / 10} ${unit}`}
+        aria-valuetext={`${Math.round(value * 10) / 10} ${unitLabel(Math.round(value * 10) / 10, unit)}`}
         onKeyDown={(e) => {
           const step = continuous ? (e.shiftKey ? 0.1 : 1) : config.step;
           const k = e.key;
@@ -888,7 +914,7 @@ function SliderWithPreview({ branchId, questionId, label, config, value, onChang
 
       {/* Labels min/max — ciclo 10: el máximo del assembly se muestra "50+" */}
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--cx-faint)' }}>
-        <span>{config.min} {unit}</span>
+        <span>{config.min} {unitLabel(config.min, unit)}</span>
         <span>{config.preview === 'assembly' ? `${config.max}+` : config.max} {unit}</span>
       </div>
     </div>

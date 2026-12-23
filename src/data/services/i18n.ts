@@ -35,6 +35,14 @@ export const EN = {
   urgency: { normal: 'Standard', soon: 'Rush +30%', critical: 'Critical +50%' },
   launchDiscount: 'Launch discount −25%',
   tierWord: 'tier',
+  /** DESPACHO-17 WP3 (P1-12): palabras sueltas que la cotización en inglés tenía fijas en español. */
+  level: 'level',
+  quoteWord: 'Quote',
+  launchPrice: (until: string | null, pct: number) => `Launch price (−${pct}%)${until ? `, until ${until}` : ''}`,
+  a11y: {
+    lightMode: 'Light mode', darkMode: 'Dark mode', language: 'Language', currency: 'Currency',
+    launchDiscount: 'Launch discount',
+  },
   tierNames: { XS: 'essential', S: 'standard', M: 'professional', L: 'premium', XL: 'maximum' } as Record<string, string>,
   catalogTitle: 'All services',
   catalogSubtitle: '3D, web, AI and VFX: starting prices in COP or USD. Tap a service to configure it.',

@@ -7,7 +7,7 @@
 import { BrandLockup } from './hero/BrandLockup';
 import { NAME_ES_DISPLAY, SERVICE_ROOTS_EN, UNIT_ES_DISPLAY, esDisplay } from '../../data/services/i18nMore';
 import './cotizador-brand.css';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { SERVICES } from '../../data/services/catalogCore';
@@ -20,16 +20,19 @@ import { LAUNCH_DISCOUNT } from '../../data/services/rateCard';
 import { SERVICE_VARIABLES, derivarTier, recommendedValue } from '../../data/services/serviceVariables';
 import type { ServiceVariable } from '../../data/services/serviceVariables';
 import { BRAND } from '../../data/services/branding';
-import { EN, CATALOG_EN, VARS_EN, EXTRA_LABELS_EN, EXTRA_NOTAS_EN } from '../../data/services/i18n';
+import { EN, CATALOG_EN, VARS_EN, EXTRA_LABELS_EN, EXTRA_NOTAS_EN, TREE_EN } from '../../data/services/i18n';
 import type { Lang } from '../../data/services/i18n';
 import type { Currency } from '../../data/services/types';
 import type { WizardPick, WizardQuotePlan } from '../../data/services/treeToQuote';
 import { bundlePct, esquemaPago, RONDAS_NOTA, URGENCY_PCT } from '../../lib/services/quoteSummary';
+import { deliveryText, formalText } from '../../lib/services/formalQuote';
 import type { FormalQuote } from '../../lib/services/formalQuote';
 import { installSmoothScroll } from '../../lib/services/smoothScroll';
 import { encodeShare, decodeShare, quoteId } from '../../lib/services/share';
 import type { ShareState } from '../../lib/services/share';
 import { QuoteCta } from './QuoteCta';
+import { LeadForm } from './LeadForm';
+import { TrustFooter } from './TrustFooter';
 import { GuidedWizard, WizardEditInline } from './GuidedWizard';
 import { PriceBar, PriceHero } from './PriceDisplay';
 import { planFromTreeAnswers } from '../../data/services/treeToQuote';
@@ -83,6 +86,137 @@ const fmt = (cur: Currency, v: number) =>
   new Intl.NumberFormat(cur === 'COP' ? 'es-CO' : 'en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(v);
 
 // ═══════════════════════════════════════════════════════════════
+// DESPACHO-17 · WP3 — lógica pura (testeable sin DOM): preferencias iniciales, resumen y cotización formal
+// ═══════════════════════════════════════════════════════════════
+
+/** Preferencias iniciales de idioma y moneda (P1-2). Solo el estado por defecto de la interfaz: no toca tarifas ni cálculo.
+ *  - Idioma: el guardado (`cx-lang`) manda; sin él, `navigator.language` que empiece por «en» → EN.
+ *  - Moneda: la guardada (`cx-cur`, solo si el visitante la eligió) manda; sin ella, un visitante EN arranca en USD
+ *    (un enlace compartido con `?svc=` trae su propia moneda y la aplica después). */
+export function initialPrefs(saved: { lang?: string | null; cur?: string | null }, navLang?: string | null): { lang: Lang; currency: Currency } {
+  const lang: Lang = saved.lang === 'en' || saved.lang === 'es' ? saved.lang : (navLang && navLang.toLowerCase().startsWith('en') ? 'en' : 'es');
+  const currency: Currency = saved.cur === 'USD' || saved.cur === 'COP' ? saved.cur : (lang === 'en' ? 'USD' : 'COP');
+  return { lang, currency };
+}
+
+/** Fecha ISO (AAAA-MM-DD) de fin del descuento de lanzamiento, tomada del texto de `LAUNCH_DISCOUNT.alcanceEs` (no se inventa otra). */
+export function launchEndIso(): string | null {
+  return LAUNCH_DISCOUNT.activo ? (/\b(\d{4}-\d{2}-\d{2})\b/.exec(LAUNCH_DISCOUNT.alcanceEs)?.[1] ?? null) : null;
+}
+/** «31 dic 2026» / «Dec 31, 2026» (formato fijo: no depende del ICU del navegador). */
+export function launchEndLabel(lang: Lang): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(launchEndIso() ?? '');
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (mo < 1 || mo > 12) return null;
+  const es = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const en = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return lang === 'es' ? `${d} ${es[mo - 1]} ${y}` : `${en[mo - 1]} ${d}, ${y}`;
+}
+/** Texto «Precio de lanzamiento (−25 %), hasta el 31 dic 2026» (P1-6, solo interfaz). */
+export function launchPriceNote(lang: Lang): string {
+  const until = launchEndLabel(lang);
+  return lang === 'en'
+    ? EN.launchPrice(until, LAUNCH_DISCOUNT.defaultPct)
+    : `Precio de lanzamiento (−${LAUNCH_DISCOUNT.defaultPct} %)${until ? `, hasta el ${until}` : ''}`;
+}
+/** El interruptor «Descuento lanzamiento» queda oculto por decisión de la auditoría (P1-6): el cliente no debe poder
+ *  apagar un descuento que figura en la oferta. El código del interruptor se conserva (Regla de Oro) y es accesible. */
+const SHOW_LAUNCH_TOGGLE = false;
+
+/** WCAG 2.3.3: sin desplazamientos animados si el visitante pidió menos movimiento. */
+const prefersReducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+type Svc = (typeof SERVICES)[number];
+type QuoteC = NonNullable<ReturnType<typeof computeQuoteContinuous>>;
+export interface QuoteCtx {
+  svc: Svc; quote: QuoteC; tier: string; lang: Lang; currency: Currency; urgency: Urgency; urgencyPct: number;
+  firstClient: boolean; bundle: number; numServicios: number; vals: Record<string, Val>; qId: string; svcName: string;
+  extraQuotes: { pick: WizardPick; tier: string; quote: QuoteC }[]; totalProyecto: { min: number; max: number } | null;
+  entregaDias: [number, number] | null; pagoSugerido: string | null; shareUrl: string; cfgBits: string[];
+}
+
+/** Respuestas clave del wizard para la línea «Config: …» (en EN, las opciones traducidas; nunca el id en español). */
+export function cfgBitsFor(a: Record<string, string | number | boolean> | undefined, subChoice: string | undefined, lang: Lang): string[] {
+  if (!a) return [];
+  const es = lang === 'es';
+  const b: string[] = [];
+  const optLabel = (qid: string, v: unknown) => {
+    if (es) return String(v);
+    const br = (TREE_EN.branches as unknown as Record<string, { questions?: Record<string, { options?: Record<string, { label: string }> }> }>)[subChoice ?? ''];
+    return br?.questions?.[qid]?.options?.[String(v)]?.label ?? String(v);
+  };
+  if (a['nivel-detalle'] !== undefined) b.push(`${es ? 'nivel de detalle' : 'detail level'}: ${a['nivel-detalle']}`);
+  if (a['cantidad-piezas'] !== undefined) b.push(`${es ? 'piezas' : 'parts'}: ${a['cantidad-piezas']}`);
+  if (a['materiales-acabado'] !== undefined) b.push(`${es ? 'acabado' : 'finish'}: ${optLabel('materiales-acabado', a['materiales-acabado'])}`);
+  return b;
+}
+
+/** Nombre de servicio de un complemento en el idioma activo (EN: nunca el nombre en español del motor). */
+const extraServiceName = (id: string, fallback: string, lang: Lang) => (lang === 'en' ? CATALOG_EN[id]?.name ?? SERVICE_ROOTS_EN_LABEL(id) ?? fallback : fallback);
+
+/** Resumen de la cotización (WhatsApp/correo de respaldo y `summary` del LeadForm). Máx. ~15 líneas. */
+export function buildSummary(c: QuoteCtx): string {
+  const { svc, quote, tier, lang, currency, qId, svcName, extraQuotes, totalProyecto, bundle, pagoSugerido, entregaDias, cfgBits, shareUrl } = c;
+  const es = lang === 'es';
+  const lvl = es ? 'nivel' : EN.level;
+  const lines: string[] = [`${es ? 'Cotización' : EN.quoteWord} ${qId} — ${BRAND.name}`];
+  lines.push(`${svcName} (${svc.id}) · ${lvl} ${tier} · ${fmt(currency, quote.totalMin)}–${fmt(currency, quote.totalMax)} ${currency}`);
+  for (const e of extraQuotes) {
+    lines.push(`${pickLabel(e.pick, lang)} — ${extraServiceName(e.pick.serviceId, e.quote.serviceName, lang)} (${e.pick.serviceId}) · ${lvl} ${e.tier} · ${fmt(currency, e.quote.totalMin)}–${fmt(currency, e.quote.totalMax)} ${currency}`);
+  }
+  if (totalProyecto) {
+    lines.push(`${es ? 'Total proyecto' : EN.totalProject}${bundle ? ` (−${bundle}% bundle)` : ''}: ${fmt(currency, totalProyecto.min)}–${fmt(currency, totalProyecto.max)} ${currency}`);
+  } else {
+    // servicio único: el total del proyecto ES el rango del principal — la línea va siempre para que el deep link tenga cierre de total
+    lines.push(`${es ? 'Total proyecto' : EN.totalProject}: ${fmt(currency, quote.totalMin)}–${fmt(currency, quote.totalMax)} ${currency}`);
+  }
+  if (pagoSugerido) lines.push(`${es ? 'Pago sugerido' : 'Suggested payment'}: ${es ? pagoSugerido : EN.pago[pagoSugerido] ?? pagoSugerido}`);
+  if (entregaDias) lines.push(`${es ? 'Entrega' : EN.delivery}: ${deliveryText(lang, entregaDias)}`);
+  if (cfgBits.length) lines.push(`Config: ${cfgBits.join(' · ')}`);
+  lines.push(shareUrl);
+  lines.push(es ? '(Rango orientativo, no cotización formal.)' : '(Indicative range, not a formal quote.)');
+  return lines.join('\n');
+}
+
+/** Cotización FORMAL (PDF, WhatsApp y correo con el mismo contenido). Las cifras salen del motor: aquí solo se arman textos. */
+export function buildFormalQuote(c: QuoteCtx, now: Date = new Date()): FormalQuote {
+  const { svc, quote, tier, lang, currency, urgency, urgencyPct, firstClient, bundle, numServicios, vals, qId, svcName, extraQuotes, totalProyecto, entregaDias, pagoSugerido, shareUrl } = c;
+  const es = lang === 'es';
+  const tierName = es ? (tier === 'XS' ? 'esencial' : tier === 'S' ? 'estándar' : tier === 'M' ? 'profesional' : tier === 'L' ? 'premium' : 'máximo') : (EN.tierNames[tier] ?? '');
+  const adjustments: string[] = [];
+  if (urgencyPct) adjustments.push(es ? `Urgencia ${urgency === '72h' ? 'pronto' : 'crítica'} (+${urgencyPct} %)` : `${urgency === '72h' ? 'Rush' : 'Critical'} urgency (+${urgencyPct}%)`);
+  if (firstClient && LAUNCH_DISCOUNT.activo) adjustments.push(es ? `Descuento de lanzamiento (−${LAUNCH_DISCOUNT.defaultPct} %)` : `Launch discount (−${LAUNCH_DISCOUNT.defaultPct}%)`);
+  if (bundle > 0) adjustments.push(es ? `Agrupación de ${numServicios} servicios (−${bundle} %)` : `${numServicios}-service bundle (−${bundle}%)`);
+  const fmtVal = (v: ServiceVariable, x: unknown): string | null => {
+    if (x === undefined || x === null || x === '') return null;
+    const en = VARS_EN[svc.id]?.[v.id];
+    if (typeof x === 'boolean') return x ? (es ? 'Sí' : 'Yes') : 'No';
+    if (typeof x === 'number') { const unit = es ? v.unidadEs : en?.unit ?? v.unidadEs; return `${x}${unit ? ` ${unit}` : ''}`; }
+    return es ? String(x) : en?.opciones?.[String(x)] ?? String(x);
+  };
+  const config: [string, string][] = [];
+  for (const v of SERVICE_VARIABLES[svc.id]?.variables ?? []) {
+    const val = fmtVal(v, (vals as Record<string, unknown>)[v.id]); if (!val) continue;
+    const q = (es ? v.preguntaEs : VARS_EN[svc.id]?.[v.id]?.question ?? v.preguntaEs).replace(/[¿?]/g, '').trim();
+    config.push([q.charAt(0).toUpperCase() + q.slice(1), val]);
+    if (config.length >= 8) break;
+  }
+  return {
+    lang: es ? 'es' : 'en', id: qId, date: now, validDays: 15, currency,
+    main: { name: svcName, code: svc.id, tier, tierLabel: tierName, min: quote.totalMin, max: quote.totalMax },
+    extras: extraQuotes.map((e) => ({ name: pickLabel(e.pick, lang), code: e.pick.serviceId, tier: e.tier, min: e.quote.totalMin, max: e.quote.totalMax })),
+    adjustments, total: totalProyecto ?? { min: quote.totalMin, max: quote.totalMax }, delivery: entregaDias,
+    payment: pagoSugerido ? (es ? pagoSugerido : EN.pago[pagoSugerido] ?? pagoSugerido) : null,
+    rounds: es ? RONDAS_NOTA : EN.rondas,
+    includes: ((lang === 'en' ? (CATALOG_EN[svc.id]?.entregables ?? quote.entregables) : quote.entregables) as string[]).slice(0, 6).map((e) => (lang === 'en' ? e : esDisplay(e))),
+    config, url: shareUrl,
+    // EN: `BRAND.role` mezcla «IA aplicada»; EN.role es el mismo rol en inglés
+    issuer: { name: BRAND.name, role: es ? 'Desarrollo 3D en tiempo real · Web 3D · IA aplicada' : EN.role, email: BRAND.contactEmail, phone: BRAND.whatsappNumber, web: 'alexwoodcock.me' },
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
 // FONDO WEBGL — campo geométrico sutil que responde al mouse
 // ═══════════════════════════════════════════════════════════════
 function WebGLBackground({ dark = false }: { dark?: boolean }) {
@@ -101,7 +235,7 @@ function WebGLBackground({ dark = false }: { dark?: boolean }) {
     // Grid de cubos flotantes — minimal, elegante
     const group = new THREE.Group();
     const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
-    const mat = new THREE.MeshBasicMaterial({ color: dark ? 0x2997ff : 0x0071e3, transparent: true, opacity: dark ? 0.10 : 0.06 });
+    const mat = new THREE.MeshBasicMaterial({ color: dark ? 0xff7a3d : 0xc4400d, transparent: true, opacity: dark ? 0.10 : 0.06 });
     const nodes: THREE.Mesh[] = [];
     const N = 14;
     for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) {
@@ -210,28 +344,55 @@ function ServiceCard({ svc, currency, onPick, index, lang }: {
 // ═══════════════════════════════════════════════════════════════
 // SLIDER LUXE — segmentos con relleno animado
 // ═══════════════════════════════════════════════════════════════
-function LuxeSlider({ v, value, onChange, lang, serviceId }: { v: ServiceVariable; value: number; onChange: (n: number) => void; lang: Lang; serviceId: string }) {
+/** Teclado del deslizador (WAI-ARIA «slider»): flechas ±1 paso, RePág/AvPág ±10 pasos, Inicio/Fin = extremos.
+ *  Devuelve el valor nuevo (acotado y alineado al paso) o null si la tecla no aplica. */
+export function sliderKeyValue(key: string, value: number, min: number, max: number, step: number): number | null {
+  const st = step > 0 ? step : 1;
+  let next: number;
+  if (key === 'ArrowRight' || key === 'ArrowUp') next = value + st;
+  else if (key === 'ArrowLeft' || key === 'ArrowDown') next = value - st;
+  else if (key === 'PageUp') next = value + st * 10;
+  else if (key === 'PageDown') next = value - st * 10;
+  else if (key === 'Home') next = min;
+  else if (key === 'End') next = max;
+  else return null;
+  const clamped = Math.min(max, Math.max(min, next));
+  return Math.round(clamped * 1e6) / 1e6;
+}
+
+export function LuxeSlider({ v, value, onChange, lang, serviceId }: { v: ServiceVariable; value: number; onChange: (n: number) => void; lang: Lang; serviceId: string }) {
   const enVar = lang === 'en' ? VARS_EN[serviceId]?.[v.id] : undefined;
+  const labelId = useId();
+  const min = v.min ?? 0, max = v.max ?? 1;
+  const step = v.step && v.step > 0 ? v.step : 1;
+  const unit = enVar?.unit ?? v.unidadEs;
   const pct = v.max != null && v.min != null && v.max !== v.min ? ((value - v.min) / (v.max - v.min)) * 100 : 50;
   const applyFromClientX = (clientX: number, el: HTMLDivElement) => {
     const r = el.getBoundingClientRect();
     const p = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
-    const min = v.min ?? 0, max = v.max ?? 1;
-    const step = v.step && v.step > 0 ? v.step : 1;
     onChange(Math.round((min + p * (max - min)) / step) * step);
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--cx-text)' }}>{enVar?.question ?? v.preguntaEs}</span>
+        <span id={labelId} style={{ fontSize: 15, fontWeight: 600, color: 'var(--cx-text)' }}>{enVar?.question ?? v.preguntaEs}</span>
         <strong style={{ fontSize: 22, fontWeight: 700, color: 'var(--cx-accent)', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>
-          {value}<span style={{ fontSize: 13, color: 'var(--cx-muted)', fontWeight: 400, marginLeft: 4 }}>{enVar?.unit ?? v.unidadEs}</span>
+          {value}<span style={{ fontSize: 13, color: 'var(--cx-muted)', fontWeight: 400, marginLeft: 4 }}>{unit}</span>
         </strong>
       </div>
       {(enVar?.help ?? v.ayudaEs) && (
         <div style={{ fontSize: 12.5, color: 'var(--cx-muted)', lineHeight: 1.45, marginTop: -2 }}>{enVar?.help ?? v.ayudaEs}</div>
       )}
-      <div style={{ position: 'relative', height: 6, borderRadius: 3, background: 'var(--cx-soft)', cursor: 'pointer', touchAction: 'none' }}
+      {/* P1-10: pista operable con teclado (role=slider + aria-valuetext); la zona táctil mide 28 px, la pista visible 6 px */}
+      <div className="cx-slider" role="slider" tabIndex={0} aria-labelledby={labelId} aria-orientation="horizontal"
+        aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value}${unit ? ` ${unit}` : ''}`}
+        style={{ position: 'relative', height: 28, display: 'flex', alignItems: 'center', cursor: 'pointer', touchAction: 'none' }}
+        onKeyDown={(e) => {
+          const nv = sliderKeyValue(e.key, value, min, max, step);
+          if (nv === null) return;
+          e.preventDefault();
+          if (nv !== value) onChange(nv);
+        }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           applyFromClientX(e.clientX, e.currentTarget);
@@ -240,16 +401,18 @@ function LuxeSlider({ v, value, onChange, lang, serviceId }: { v: ServiceVariabl
           if (e.buttons !== 1) return;
           applyFromClientX(e.clientX, e.currentTarget);
         }}>
-        <div style={{
-          position: 'absolute', left: 0, top: 0, height: '100%', borderRadius: 3,
-          width: `${pct}%`, background: 'linear-gradient(90deg, var(--cx-accent) 0%, #5ac8fa 100%)',
-          transition: 'width 0.25s cubic-bezier(0.25,0.8,0.4,1)',
-        }} />
-        <div style={{
-          position: 'absolute', top: -8, left: `calc(${pct}% - 11px)`, width: 22, height: 22,
-          borderRadius: '50%', background: 'var(--cx-card-solid)', border: '0.5px solid var(--cx-border)',
-          boxShadow: 'var(--cx-shadow-knob)', transition: 'left 0.25s cubic-bezier(0.25,0.8,0.4,1)',
-        }} />
+        <div style={{ position: 'relative', height: 6, borderRadius: 3, background: 'var(--cx-soft)', width: '100%' }}>
+          <div className="cx-slider-fill" style={{
+            position: 'absolute', left: 0, top: 0, height: '100%', borderRadius: 3,
+            width: `${pct}%`, background: 'linear-gradient(90deg, var(--cx-accent) 0%, var(--cx-accent-2) 100%)',
+            transition: 'width 0.25s cubic-bezier(0.25,0.8,0.4,1)',
+          }} />
+          <div className="cx-slider-knob" style={{
+            position: 'absolute', top: -8, left: `calc(${pct}% - 11px)`, width: 22, height: 22,
+            borderRadius: '50%', background: 'var(--cx-card-solid)', border: '1px solid var(--cx-border-strong)',
+            boxShadow: 'var(--cx-shadow-knob)', transition: 'left 0.25s cubic-bezier(0.25,0.8,0.4,1)',
+          }} />
+        </div>
       </div>
     </div>
   );
@@ -259,7 +422,7 @@ function LuxeSlider({ v, value, onChange, lang, serviceId }: { v: ServiceVariabl
 // Control de UNA variable del panel de configuración (ciclo 6: extraído para
 // poder agruparlas en un acordeón colapsable).
 // ═══════════════════════════════════════════════════════════════
-function VariableControl({ v, value, onValue, lang, serviceId }: {
+export function VariableControl({ v, value, onValue, lang, serviceId }: {
   v: ServiceVariable; value: Val | undefined; onValue: (n: Val) => void; lang: Lang; serviceId: string;
 }) {
   const val = value ?? (v.type === 'number' ? (v.min ?? 0) : undefined);
@@ -308,8 +471,10 @@ function VariableControl({ v, value, onValue, lang, serviceId }: {
             type="button"
             role="switch"
             aria-checked={Boolean(val)}
+            aria-label={lang === 'en' ? VARS_EN[serviceId]?.[v.id]?.question ?? v.preguntaEs : v.preguntaEs}
+            className="cx-switch"
             onClick={() => onValue(!val)}
-            style={{ width: 44, height: 26, borderRadius: 13, background: val ? '#30d158' : 'var(--cx-border-strong)', position: 'relative', transition: 'background 0.25s', flexShrink: 0, border: 'none', padding: 0, cursor: 'pointer' }}>
+            style={{ width: 44, height: 26, borderRadius: 13, background: val ? 'var(--cx-accent)' : 'var(--cx-border-strong)', position: 'relative', transition: 'background 0.25s', flexShrink: 0, border: 'none', padding: 0, cursor: 'pointer' }}>
             <span style={{ position: 'absolute', top: 2, left: val ? 20 : 2, width: 22, height: 22, borderRadius: '50%', background: 'var(--cx-card-solid)', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'left 0.25s cubic-bezier(0.3,0.9,0.4,1)', display: 'block' }} />
           </button>
           <span style={{ fontSize: 15, color: 'var(--cx-text)' }}>{lang === 'en' ? VARS_EN[serviceId]?.[v.id]?.question ?? v.preguntaEs : v.preguntaEs}</span>
@@ -327,25 +492,35 @@ function VariableControl({ v, value, onValue, lang, serviceId }: {
 // ═══════════════════════════════════════════════════════════════
 // MAIN — Rediseño completo
 // ═══════════════════════════════════════════════════════════════
-export function CotizadorRedesign() {
-  const [lang, setLang] = useState<Lang>('es');
+/** `lang` (opcional, SEO 2026-11-16): idioma de la RUTA (/cotizador/ = es, /cotizador/en/ = en). Con él, el HTML del servidor
+ *  ya sale en ese idioma y `navigator.language` deja de decidir (un rastreador con navegador en inglés ya no convierte la
+ *  ruta ES en una copia de la EN); el idioma guardado por el visitante (`cx-lang`) sigue mandando. Sin prop: igual que antes. */
+export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
+  const [lang, setLang] = useState<Lang>(routeLang ?? 'es');
   /** Ciclo 15: idioma persistido (cx-lang) con deteccion inicial de navigator.
    *  El estado nace en 'es' (SSR-safe); el ajuste ocurre post-hidratacion. */
+  /** Moneda independiente del idioma (ciclo 8): por defecto ES + COP; un visitante EN sin moneda guardada arranca en USD
+   *  (P1-2, DESPACHO-17). Solo es el estado inicial de la interfaz: no cambia tarifas ni cálculos. */
+  const [currency, setCurrency] = useState<Currency>(routeLang === 'en' ? 'USD' : 'COP');
+  /** Elección explícita del visitante (botones COP/USD): se persiste en `cx-cur`. El valor por defecto o el de un enlace compartido no se guardan. */
+  const pickCurrency = (c: Currency) => {
+    setCurrency(c);
+    try { localStorage.setItem('cx-cur', c); } catch { /* sin almacenamiento */ }
+  };
   useEffect(() => {
-    try {
-      const guardado = localStorage.getItem('cx-lang');
-      const inicial = guardado === 'en' || guardado === 'es'
-        ? guardado
-        : (navigator.language && navigator.language.toLowerCase().startsWith('en') ? 'en' : 'es');
-      if (inicial !== 'es') setLang(inicial);
-    } catch { /* sin almacenamiento */ }
+    let saved: { lang?: string | null; cur?: string | null } = {};
+    try { saved = { lang: localStorage.getItem('cx-lang'), cur: localStorage.getItem('cx-cur') }; } catch { /* sin almacenamiento */ }
+    const ini = initialPrefs(saved, routeLang ?? (typeof navigator !== 'undefined' ? navigator.language : null));
+    if (ini.lang !== (routeLang ?? 'es')) setLang(ini.lang);
+    if (ini.currency !== (routeLang === 'en' ? 'USD' : 'COP')) setCurrency(ini.currency);   // un enlace compartido (?svc=…&cur=…) lo pisa después, en su propio efecto
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /** Persiste el idioma solo tras la lectura inicial (antes escribía 'es' en el primer render y pisaba el guardado). */
+  const langReady = useRef(false);
   useEffect(() => {
+    if (!langReady.current) { langReady.current = true; return; }
     try { localStorage.setItem('cx-lang', lang); } catch { /* sin almacenamiento */ }
   }, [lang]);
-  /** Moneda independiente del idioma (ciclo 8): por defecto ES + COP. */
-  const [currency, setCurrency] = useState<Currency>('COP');
   const [serviceId, setServiceId] = useState('');
   const [vals, setVals] = useState<Record<string, Val>>({});
   const [unsure, setUnsure] = useState<Record<string, boolean>>({});
@@ -372,6 +547,7 @@ export function CotizadorRedesign() {
    *  (html[data-cx-theme] vars a nivel documento) pinta dark desde el primer
    *  frame, antes de que la isla hidrate. */
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [chatHost, setChatHost] = useState(false); useEffect(() => setChatHost(true), []);   // el portal del chat existe solo tras hidratar
   const [navOpen, setNavOpen] = useState(false); // ciclo 32: menú compacto en móvil
   // ciclo 41 — barra que no roba espacio (escritorio): arriba del todo se ven los botones sin barra; al bajar se
   // ocultan; al acercar el cursor a la zona superior aparecen con la barra de cristal. Al alejarlo se va primero
@@ -521,13 +697,13 @@ export function CotizadorRedesign() {
       if (t.kind === 'config' && t.serviceId) {
         setMode('guided'); setServiceId(t.serviceId); setVals(t.vals ?? {}); setExtras([]);
         window.history.pushState({ cx: 'cotizador', config: t.serviceId }, '');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
         return;
       }
       if (t.kind === 'wizard' && (serviceIdRef.current || modeRef.current !== 'guided')) {
         window.history.pushState({ cx: 'cotizador', level: t.subChoice ? 3 : 2, rootChoice: t.rootChoice, subChoice: t.subChoice, answers: t.answers ?? {} }, '');
         setServiceId(''); setExtras([]); setMode('guided');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       }
     };
     window.addEventListener('cx-open-quote', onOpen);
@@ -535,8 +711,11 @@ export function CotizadorRedesign() {
   }, []);
 
   // ciclo 30: título de la pestaña y atributo lang del documento en el idioma activo
+  // SEO 2026-11-16: en el idioma de la ruta se conserva el <title> que escribió el servidor (el que indexan los buscadores).
+  const ssrTitle = useRef<string | null>(null);
   useEffect(() => {
-    document.title = lang === 'en' ? '3D project estimator — Alex Woodcock' : 'Cotizador de proyectos 3D — Alex Woodcock';
+    if (ssrTitle.current === null) ssrTitle.current = document.title;
+    document.title = routeLang && lang === routeLang ? ssrTitle.current : lang === 'en' ? '3D project estimator — Alex Woodcock' : 'Cotizador de proyectos 3D — Alex Woodcock';
     document.documentElement.lang = lang;
   }, [lang]);
 
@@ -570,6 +749,19 @@ export function CotizadorRedesign() {
     setHomeKey(k => k + 1);
     if (typeof window !== 'undefined') window.history.pushState({ cx: 'cotizador', level: 1 }, '');
   };
+
+  /** Enlaces de la barra a secciones de la portada: si no está montada (wizard o resultado), vuelve primero al inicio. */
+  const goSection = (sel: string) => {
+    const go = (n: number) => { const el = document.querySelector(sel); if (el) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }); else if (n > 0) setTimeout(() => go(n - 1), 60); };
+    if (!document.querySelector(sel)) goHome();
+    go(25);
+  };
+
+  const goSectionRef = useRef(goSection); goSectionRef.current = goSection;
+  useEffect(() => {   // botones del chat («Ver todo el trabajo»): solo secciones conocidas
+    const on = (e: Event) => { const s = (e as CustomEvent<string>).detail; if (['.cx-show', '#cx-twinsight', '#cx-about', '#cx-goals'].includes(s)) goSectionRef.current(s); };
+    window.addEventListener('cx-go-section', on); return () => window.removeEventListener('cx-go-section', on);
+  }, []);
 
   // ciclo 25: cualquier servicio del catálogo (antes solo los 8 de WEB3D → las ramas nuevas no abrían su cotización)
   const svc = SERVICES.find(s => s.id === serviceId);
@@ -665,8 +857,9 @@ export function CotizadorRedesign() {
   );
   const qId = useMemo(() => (svc ? quoteId(shareState) : ''), [svc, shareState]);
   const shareUrl = useMemo(
-    () => (svc ? `${BRAND.quoteUrl}?${encodeShare(shareState)}` : BRAND.quoteUrl),
-    [svc, shareState],
+    // 2026-12-23: en inglés se comparte la ruta inglesa (antes el destinatario abría la página en español)
+    () => { const base = `${BRAND.quoteUrl}${lang === 'en' ? 'en/' : ''}`; return svc ? `${base}?${encodeShare(shareState)}` : base; },
+    [svc, shareState, lang],
   );
 
   // Ciclo 10 — regla de entrega con extras (extraída del aside para
@@ -683,80 +876,30 @@ export function CotizadorRedesign() {
   }, [quote, svc, extraQuotes, urgencyPct]);
 
   // Ciclo 11: respuestas clave del wizard (nivel de detalle, piezas, acabados)
-  // para la línea "Config: ..." del desglose — solo si existen.
-  const cfgBits = useMemo(() => {
-    const a = wizardDraft?.answers;
-    if (!a) return [] as string[];
-    const es = lang === 'es';
-    const b: string[] = [];
-    if (a['nivel-detalle'] !== undefined) b.push(`${es ? 'nivel de detalle' : 'detail level'}: ${a['nivel-detalle']}`);
-    if (a['cantidad-piezas'] !== undefined) b.push(`${es ? 'piezas' : 'parts'}: ${a['cantidad-piezas']}`);
-    if (a['materiales-acabado'] !== undefined) b.push(`${es ? 'acabado' : 'finish'}: ${a['materiales-acabado']}`);
-    return b;
-  }, [wizardDraft, lang]);
+  // para la línea "Config: ..." del desglose — solo si existen. (WP3: lógica pura en cfgBitsFor, con EN limpio.)
+  const cfgBits = useMemo(() => cfgBitsFor(wizardDraft?.answers, wizardDraft?.subChoice, lang), [wizardDraft, lang]);
 
   const svcName = svc ? (lang === 'en' ? CATALOG_EN[svc.id]?.name ?? svc.nameEs : NAME_ES_DISPLAY[svc.id] ?? svc.nameEs) : '';
-  // ── Ciclo 11: DESGLOSE EXACTO para el deep link de WhatsApp (y email) —
-  // encabezado con id, una línea por servicio (nombre, código, nivel, rango
-  // COP/USD), total proyecto con bundle, pago sugerido, entrega conservadora,
-  // config del wizard, enlace con estado y disclaimer. Máx ~15 líneas. ──
-  const summary = useMemo(() => {
-    if (!svc || !quote) return '';
-    const es = lang === 'es';
-    const lines: string[] = [`Cotización ${qId} — ${BRAND.name}`];
-    lines.push(`${svcName} (${svc.id}) · nivel ${tier} · ${fmt(currency, quote.totalMin)}–${fmt(currency, quote.totalMax)} ${currency}`);
-    for (const e of extraQuotes) {
-      lines.push(`${pickLabel(e.pick, lang)} — ${e.quote.serviceName} (${e.pick.serviceId}) · nivel ${e.tier} · ${fmt(currency, e.quote.totalMin)}–${fmt(currency, e.quote.totalMax)} ${currency}`);
-    }
-    if (totalProyecto) {
-      lines.push(`${es ? 'Total proyecto' : EN.totalProject}${bundle ? ` (−${bundle}% bundle)` : ''}: ${fmt(currency, totalProyecto.min)}–${fmt(currency, totalProyecto.max)} ${currency}`);
-    } else {
-      // servicio único: el total del proyecto ES el rango del principal —
-      // la línea va siempre para que el deep link tenga cierre de total
-      lines.push(`${es ? 'Total proyecto' : EN.totalProject}: ${fmt(currency, quote.totalMin)}–${fmt(currency, quote.totalMax)} ${currency}`);
-    }
-    if (pagoSugerido) lines.push(`${es ? 'Pago sugerido' : 'Suggested payment'}: ${es ? pagoSugerido : EN.pago[pagoSugerido] ?? pagoSugerido}`);
-    if (entregaDias) lines.push(`${es ? 'Entrega' : EN.delivery}: ${entregaDias[0]}–${entregaDias[1]} ${es ? 'días hábiles' : 'business days'}`);
-    if (cfgBits.length) lines.push(`Config: ${cfgBits.join(' · ')}`);
-    lines.push(shareUrl);
-    lines.push(es ? '(Rango orientativo, no cotización formal.)' : '(Indicative range, not a formal quote.)');
-    return lines.join('\n');
-  }, [svc, quote, lang, qId, svcName, tier, currency, extraQuotes, totalProyecto, bundle, pagoSugerido, entregaDias, cfgBits, shareUrl]);
-
-  // ciclo 41: cotización FORMAL (PDF de una página, WhatsApp y correo con el mismo contenido)
-  const formal = useMemo<FormalQuote | null>(() => {
+  // ── Ciclo 11: DESGLOSE EXACTO para el deep link de WhatsApp (y email) y ciclo 41: cotización FORMAL (PDF de una
+  // página, WhatsApp y correo con el mismo contenido). WP3: ambos se arman con funciones puras (buildSummary /
+  // buildFormalQuote, arriba) para poder comprobar por test que en EN no hay palabras en español. ──
+  const quoteCtx = useMemo<QuoteCtx | null>(() => {
     if (!svc || !quote || !tier) return null;
-    const es = lang === 'es';
-    const tierName = es ? (tier === 'XS' ? 'esencial' : tier === 'S' ? 'estándar' : tier === 'M' ? 'profesional' : tier === 'L' ? 'premium' : 'máximo') : (EN.tierNames[tier] ?? '');
-    const adjustments: string[] = [];
-    if (urgencyPct) adjustments.push(es ? `Urgencia ${urgency === '72h' ? 'pronto' : 'crítica'} (+${urgencyPct} %)` : `${urgency === '72h' ? 'Soon' : 'Critical'} urgency (+${urgencyPct}%)`);
-    if (firstClient) adjustments.push(es ? `Descuento de lanzamiento (−${LAUNCH_DISCOUNT.defaultPct} %)` : `Launch discount (−${LAUNCH_DISCOUNT.defaultPct}%)`);
-    if (bundle > 0) adjustments.push(es ? `Agrupación de ${numServicios} servicios (−${bundle} %)` : `${numServicios}-service bundle (−${bundle}%)`);
-    const fmtVal = (v: ServiceVariable, x: unknown): string | null => {
-      if (x === undefined || x === null || x === '') return null;
-      if (typeof x === 'boolean') return x ? (es ? 'Sí' : 'Yes') : 'No';
-      if (typeof x === 'number') return `${x}${v.unidadEs ? ` ${v.unidadEs}` : ''}`;
-      return String(x);
-    };
-    const config: [string, string][] = [];
-    for (const v of SERVICE_VARIABLES[svc.id]?.variables ?? []) {
-      const val = fmtVal(v, (vals as Record<string, unknown>)[v.id]); if (!val) continue;
-      const q = (es ? v.preguntaEs : VARS_EN[svc.id]?.[v.id]?.question ?? v.preguntaEs).replace(/[¿?]/g, '').trim();
-      config.push([q.charAt(0).toUpperCase() + q.slice(1), val]);
-      if (config.length >= 8) break;
-    }
-    return {
-      lang: es ? 'es' : 'en', id: qId, date: new Date(), validDays: 15, currency,
-      main: { name: svcName, code: svc.id, tier, tierLabel: tierName, min: quote.totalMin, max: quote.totalMax },
-      extras: extraQuotes.map((e) => ({ name: pickLabel(e.pick, lang), code: e.pick.serviceId, tier: e.tier, min: e.quote.totalMin, max: e.quote.totalMax })),
-      adjustments, total: totalProyecto ?? { min: quote.totalMin, max: quote.totalMax }, delivery: entregaDias,
-      payment: pagoSugerido ? (es ? pagoSugerido : EN.pago[pagoSugerido] ?? pagoSugerido) : null,
-      rounds: es ? RONDAS_NOTA : EN.rondas,
-      includes: ((lang === 'en' ? (CATALOG_EN[svc.id]?.entregables ?? quote.entregables) : quote.entregables) as string[]).slice(0, 6).map((e) => (lang === 'en' ? e : esDisplay(e))),
-      config, url: shareUrl,
-      issuer: { name: BRAND.name, role: es ? 'Desarrollo 3D en tiempo real · Web 3D · IA aplicada' : BRAND.role, email: BRAND.contactEmail, phone: BRAND.whatsappNumber, web: 'alexwoodcock.me' },
-    };
-  }, [svc, quote, tier, lang, urgency, urgencyPct, firstClient, bundle, numServicios, vals, qId, currency, svcName, extraQuotes, totalProyecto, entregaDias, pagoSugerido, shareUrl]);
+    return { svc, quote, tier, lang, currency, urgency, urgencyPct, firstClient, bundle, numServicios, vals, qId, svcName, extraQuotes, totalProyecto, entregaDias, pagoSugerido, shareUrl, cfgBits };
+  }, [svc, quote, tier, lang, currency, urgency, urgencyPct, firstClient, bundle, numServicios, vals, qId, svcName, extraQuotes, totalProyecto, entregaDias, pagoSugerido, shareUrl, cfgBits]);
+  const summary = useMemo(() => (quoteCtx ? buildSummary(quoteCtx) : ''), [quoteCtx]);
+  const formal = useMemo<FormalQuote | null>(() => (quoteCtx ? buildFormalQuote(quoteCtx) : null), [quoteCtx]);
+  /** Id para el LeadForm: solo [A-Za-z0-9_-], máx. 32 (contrato del worker). */
+  const leadId = useMemo(() => qId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32), [qId]);
+  // Analítica barata (P1-1): `cx-view-price` al abrir el resultado de un servicio (una vez por servicio y vista). Sin datos personales.
+  const viewedPriceFor = useRef('');
+  useEffect(() => {
+    if (!svc || !quote) { viewedPriceFor.current = ''; return; }
+    if (viewedPriceFor.current === svc.id) return;
+    viewedPriceFor.current = svc.id;
+    try { window.dispatchEvent(new CustomEvent('cx-view-price', { detail: { serviceId: svc.id, currency } })); } catch { /* sin DOM */ }
+  }, [svc, quote, currency]);
+
 
   return (
     <div className="cx-root" data-theme={theme} style={{ minHeight: '100vh', background: 'var(--cx-bg)', position: 'relative' }}>
@@ -765,6 +908,8 @@ export function CotizadorRedesign() {
       {/* ciclo 27: en móvil la barra no es fija → Atrás flotante (simétrico al botón del chat) */}
       {canGoBack && <button type="button" onClick={navBack} className="cx-navback-float" data-noprint aria-label={lang === 'es' ? 'Atrás' : 'Back'}>←</button>}
       {/* ciclo 24: asistente con cotización real, montado en toda la página (antes solo en DirectCotizador, que no se usa) */}
+      {/* 2026-12-23: en <body>, por encima de la capa 3D del hero (dentro de .cx-root el dron se dibujaba sobre el chat) */}
+      {chatHost && createPortal(<div className="cx-root cx-chat-host" data-theme={theme} data-noprint>
       <CotizadorChat
         section={svc ? 'variables' : livePlan?.picks[0] ? 'variables' : 'inicio'}
         serviceName={svc ? (lang === 'en' ? CATALOG_EN[svc.id]?.name ?? svc.nameEs : NAME_ES_DISPLAY[svc.id] ?? svc.nameEs) : livePlan?.picks[0] ? (lang === 'en' ? EXTRA_LABELS_EN[livePlan.picks[0].labelEs] ?? SERVICE_ROOTS_EN_LABEL(livePlan.picks[0].serviceId) ?? livePlan.picks[0].labelEs : livePlan.picks[0].labelEs) : undefined}
@@ -775,6 +920,7 @@ export function CotizadorRedesign() {
         totalRange={quote ? `${quote.totalMin}–${quote.totalMax} ${currency}` : undefined}
         contactEmail={BRAND.contactEmail}
       />
+      </div>, document.body)}
       <style>{`
         .cx-root {
           --cx-bg: #f4f6f9;
@@ -783,7 +929,8 @@ export function CotizadorRedesign() {
           --cx-tile: #eaeef3;
           --cx-text: #0e1726;
           --cx-muted: #556070;
-          --cx-faint: #8792a2;
+          --cx-faint: #5f6b7a;   /* WP3 P1-11: antes #8792a2 (2,91:1); ahora ≥ 4,5:1 sobre fondo, tarjeta y baldosa (ver cotizador-brand.css) */
+          --cx-ok: #0f7b3d;
           --cx-border: rgba(14,23,38,0.09);
           --cx-border-strong: rgba(14,23,38,0.17);
           --cx-soft: rgba(14,23,38,0.06);
@@ -811,7 +958,8 @@ export function CotizadorRedesign() {
           --cx-tile: #1c1f24;
           --cx-text: #f2f3f5;
           --cx-muted: #9aa1ab;
-          --cx-faint: #6c737e;
+          --cx-faint: #868d98;   /* WP3 P1-11: antes #6c737e (3,79:1 sobre tarjeta) */
+          --cx-ok: #34d399;
           --cx-border: rgba(242,243,245,0.08);
           --cx-border-strong: rgba(242,243,245,0.16);
           --cx-soft: rgba(242,243,245,0.08);
@@ -883,7 +1031,7 @@ export function CotizadorRedesign() {
           [data-noprint] { display: none !important; }
           body { background: #fff !important; }
           .cx-webgl-bg { display: none !important; }
-          .cx-root { background: #fff !important; --cx-text: #000; --cx-muted: #555; --cx-faint: #777; --cx-card: #fff; --cx-card-solid: #fff; --cx-tile: #f5f5f7; --cx-accent: #0071e3; }
+          .cx-root { background: #fff !important; --cx-text: #000; --cx-muted: #555; --cx-faint: #666; --cx-ok: #0f7b3d; --cx-card: #fff; --cx-card-solid: #fff; --cx-tile: #f5f5f7; --cx-accent: #c4400d; }
           .cx-root * { text-shadow: none !important; box-shadow: none !important; }
           .cx-content { max-width: 100% !important; padding: 0 !important; }
           .cx-config { display: block !important; }
@@ -934,15 +1082,21 @@ export function CotizadorRedesign() {
         </button>
         <div id="cx-nav-right" className={`cx-nav-right${navOpen ? ' open' : ''}`} onClick={(e) => { if ((e.target as HTMLElement).closest('button')) setNavOpen(false); }} style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
           {/* ciclo 41: «Cotizar» y «Catálogo» retirados de la barra (decisión del usuario) */}
+          {/* 2026-12-23: portafolio — TwinSight es el enlace principal */}
+          <div className="pf-nav">
+            <a className="main" href={BRAND.prototypeUrl} target="_blank" rel="noopener">TwinSight <span aria-hidden="true">&nbsp;↗</span><span className="pf-sr">{lang === 'es' ? ' (se abre en una pestaña nueva)' : ' (opens in a new tab)'}</span></a>
+            <button type="button" onClick={() => goSection('.cx-show')}>{lang === 'es' ? 'Trabajo' : 'Work'}</button>
+            <button type="button" onClick={() => goSection('#cx-about')}>{lang === 'es' ? 'Sobre mí' : 'About'}</button>
+          </div>
           {/* Tema claro/oscuro */}
-          <button onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+          <button onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? (lang === 'en' ? EN.a11y.lightMode : 'Modo claro') : (lang === 'en' ? EN.a11y.darkMode : 'Modo oscuro')}
             style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '50%', background: 'var(--cx-tile)', border: 'none', cursor: 'pointer', color: 'var(--cx-text)' }}>
             <ThemeIcon dark={theme === 'dark'} />
           </button>
           {/* Idioma */}
-          <div style={{ display: 'inline-flex', borderRadius: 999, overflow: 'hidden', border: '1px solid var(--cx-border-strong)' }}>
+          <div role="group" aria-label={lang === 'en' ? EN.a11y.language : 'Idioma'} style={{ display: 'inline-flex', borderRadius: 999, overflow: 'hidden', border: '1px solid var(--cx-border-strong)' }}>
             {(['es', 'en'] as Lang[]).map(l => (
-              <button key={l} onClick={() => setLang(l)}
+              <button key={l} onClick={() => setLang(l)} aria-pressed={lang === l} lang={l}
                 style={{
                   padding: '6px 14px', font: `600 13px inherit`, border: 'none', cursor: 'pointer',
                   background: lang === l ? 'var(--cx-accent)' : 'transparent',
@@ -951,9 +1105,9 @@ export function CotizadorRedesign() {
             ))}
           </div>
           {/* Moneda */}
-          <div style={{ display: 'inline-flex', borderRadius: 999, overflow: 'hidden', border: '1px solid var(--cx-border-strong)' }}>
+          <div role="group" aria-label={lang === 'en' ? EN.a11y.currency : 'Moneda'} style={{ display: 'inline-flex', borderRadius: 999, overflow: 'hidden', border: '1px solid var(--cx-border-strong)' }}>
             {(['COP', 'USD'] as Currency[]).map(c => (
-              <button key={c} onClick={() => setCurrency(c)}
+              <button key={c} onClick={() => pickCurrency(c)}
                 aria-pressed={currency === c}
                 // ciclo 23: COP y USD son MERCADOS distintos (contrato nacional vs internacional), no una conversión
                 title={c === 'COP'
@@ -992,7 +1146,20 @@ export function CotizadorRedesign() {
                 style={{ alignSelf: 'flex-start', font: '600 14px inherit', color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: 8 }}>
                 {lang === 'es' ? '← Cambiar servicio' : EN.changeService}
               </button>
-              <h2 className="cx-lt-title" style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: 0 }}>{lang === 'en' ? (CATALOG_EN[svc.id]?.name ?? svc.nameEs) : NAME_ES_DISPLAY[svc.id] ?? svc.nameEs}</h2>
+              <h1 className="cx-lt-title" style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: 0 }}>{lang === 'en' ? (CATALOG_EN[svc.id]?.name ?? svc.nameEs) : NAME_ES_DISPLAY[svc.id] ?? svc.nameEs}</h1>
+
+              {/* P1-8 (WP3): en móvil el panel de precio queda tras la configuración; este renglón fijo muestra el rango
+                  sin desplazarse (oculto en escritorio, donde el panel lateral ya es visible). aria-hidden: el lector de
+                  pantalla ya recibe el rango en el panel de resultado. */}
+              {quote && (
+                <div className="cx-m-price" data-noprint aria-hidden="true">
+                  <span className="cx-m-price-label">{lang === 'es' ? 'Inversión estimada' : 'Estimated investment'}</span>
+                  <strong className="cx-m-price-range">
+                    {(() => { const r = totalProyecto ?? { min: quote.totalMin, max: quote.totalMax }; return r.max > r.min ? `${fmt(currency, r.min)} – ${fmt(currency, r.max)}` : fmt(currency, r.min); })()}
+                  </strong>
+                  <span className="cx-m-price-cur">{currency}</span>
+                </div>
+              )}
 
               {/* #6: 'Editar detalles' despliega el menú anterior (wizard) con
                   todas las configuraciones hechas y las respuestas conservadas */}
@@ -1052,13 +1219,18 @@ export function CotizadorRedesign() {
                       }}>{label}</button>
                   ))}
                 </div>
+                {/* P1-6: el interruptor se conserva pero oculto (SHOW_LAUNCH_TOGGLE); la oferta se explica junto al precio */}
+                {SHOW_LAUNCH_TOGGLE && (
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 16, cursor: 'pointer' }}>
-                  <button type="button" onClick={() => setFirstClient(!firstClient)}
-                    style={{ width: 44, height: 26, borderRadius: 13, background: firstClient ? '#30d158' : 'var(--cx-border-strong)', position: 'relative', flexShrink: 0 }}>
+                  <button type="button" role="switch" aria-checked={firstClient} className="cx-switch"
+                    aria-label={`${lang === 'es' ? 'Descuento lanzamiento' : EN.a11y.launchDiscount} −${LAUNCH_DISCOUNT.defaultPct}%`}
+                    onClick={() => setFirstClient(!firstClient)}
+                    style={{ width: 44, height: 26, borderRadius: 13, background: firstClient ? 'var(--cx-accent)' : 'var(--cx-border-strong)', position: 'relative', flexShrink: 0, border: 'none', padding: 0, cursor: 'pointer' }}>
                     <div style={{ position: 'absolute', top: 2, left: firstClient ? 20 : 2, width: 22, height: 22, borderRadius: '50%', background: 'var(--cx-card-solid)', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'left 0.25s' }} />
                   </button>
                   <span style={{ fontSize: 14, color: 'var(--cx-muted)' }}>{lang === 'es' ? 'Descuento lanzamiento' : 'Launch discount'} −{LAUNCH_DISCOUNT.defaultPct}%</span>
                 </label>
+                )}
               </div>
             </div>
 
@@ -1090,6 +1262,9 @@ export function CotizadorRedesign() {
                       : `${tier} · Nivel ${tier === 'XS' ? 'esencial' : tier === 'S' ? 'estándar' : tier === 'M' ? 'profesional' : tier === 'L' ? 'premium' : 'máximo'}`}
                       min={quote.totalMin} max={quote.totalMax} currency={currency} lang={lang} />
                   )}
+                  {firstClient && LAUNCH_DISCOUNT.activo && (
+                    <p className="cx-launch-note" style={{ margin: '10px 0 0', fontSize: 12.5, fontWeight: 600, color: 'var(--cx-accent)' }}>{launchPriceNote(lang)}</p>
+                  )}
                   {/* ciclo 10 — card HORAS retirada; ENTREGA sola a lo ancho.
                       Regla de entrega con extras: lo MÁS CONSERVADOR de cada
                       extremo — min = el mayor de los mínimos, max = el mayor de
@@ -1104,7 +1279,7 @@ export function CotizadorRedesign() {
                         </div>
                         {dias && <div style={{ fontSize: 11.5, color: 'var(--cx-muted)', marginTop: 4, lineHeight: 1.4 }}>
                           {lang === 'en'
-                            ? (urgencyPct ? `Priority pace: ${JORNADA.horasDiaMax} h/day${urgencyPct >= 50 ? ', same-day reviews' : ''}.` : `${JORNADA.horasDia} h/day + ${JORNADA.diasRevision} review days. "Soon" speeds it up to ${JORNADA.horasDiaMax} h/day.`)
+                            ? (urgencyPct ? `Priority pace: ${JORNADA.horasDiaMax} h/day${urgencyPct >= 50 ? ', same-day reviews' : ''}.` : `${JORNADA.horasDia} h/day + ${JORNADA.diasRevision} review days. "Rush" speeds it up to ${JORNADA.horasDiaMax} h/day.`)
                             : (urgencyPct ? `Ritmo prioritario: ${JORNADA.horasDiaMax} h/día${urgencyPct >= 50 ? ', revisiones el mismo día' : ''}.` : `${JORNADA.horasDia} h/día + ${JORNADA.diasRevision} días de revisión. «Pronto» lo acelera a ${JORNADA.horasDiaMax} h/día.`)}
                         </div>}
                       </div>
@@ -1121,14 +1296,14 @@ export function CotizadorRedesign() {
                               {fmt(currency, e.quote.totalMin)}–{fmt(currency, e.quote.totalMax)}
                             </span>
                           </div>
-                          <div style={{ fontSize: 11, color: 'var(--cx-faint)', marginTop: 2 }}>{e.quote.serviceName} · nivel {e.tier}</div>
+                          <div style={{ fontSize: 11, color: 'var(--cx-faint)', marginTop: 2 }}>{extraServiceName(e.pick.serviceId, e.quote.serviceName, lang)} · {lang === 'en' ? EN.level : 'nivel'} {e.tier}</div>
                           {pickNota(e.pick, lang) && <div style={{ fontSize: 11, color: 'var(--cx-muted)', marginTop: 3, lineHeight: 1.4 }}>{pickNota(e.pick, lang)}</div>}
                         </div>
                       ))}
                       {/* ciclo 10: la fila "Total proyecto" se retira — el rango
                           del proyecto ya es el precio grande del panel */}
                       {bundle > 0 && (
-                        <div style={{ fontSize: 11.5, color: '#30d158', marginTop: 8 }}>
+                        <div style={{ fontSize: 11.5, color: 'var(--cx-ok)', marginTop: 8 }}>
                           {lang === 'es' ? `Incluye −${bundle}% por agrupar ${numServicios} servicios` : EN.bundleLine(bundle, numServicios)}
                         </div>
                       )}
@@ -1154,7 +1329,9 @@ export function CotizadorRedesign() {
                     <div style={{ fontSize: 13, color: 'var(--cx-text)', padding: '3px 0' }}>{lang === 'es' ? RONDAS_NOTA : EN.rondas}</div>
                   </div>
                   <div data-noprint className="cx-ctawrap" style={{ marginTop: 24 }}>
-                    <QuoteCta summary={summary} url={shareUrl} lang={lang} formal={formal} />
+                    <QuoteCta summary={summary} url={shareUrl} lang={lang} formal={formal} quoteId={qId} />
+                    {/* P0-2 (WP3 monta lo que entregó WP2): formulario de captura con el resumen formal, el enlace con estado y el id */}
+                    {leadId && summary && <LeadForm summary={formal ? formalText(formal, 'email') : summary} url={shareUrl} lang={lang} quoteId={leadId} />}
                   </div>
                   <p style={{ fontSize: 11, color: 'var(--cx-faint)', marginTop: 16, textAlign: 'center' }}>{lang === 'es' ? 'Rango orientativo · válida 15 días' : EN.rangeValidity}</p>
                   {/* ciclo 11: prototipo en vivo junto al CTA — la demo real del trabajo */}
@@ -1172,6 +1349,9 @@ export function CotizadorRedesign() {
             </aside>
           </section>
         )}
+
+        {/* P0-3 (WP3): pie de confianza al final de la vista de resultado (WP4 lo monta en la portada) */}
+        {mode === 'guided' && svc && <TrustFooter lang={lang} />}
 
         {/* ═══ MODO CATÁLOGO ═══ */}
         {mode === 'catalog' && (

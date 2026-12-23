@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { computeQuoteContinuous, derivarPosicion, numericPosition } from '../../../data/services/continuousQuote';
 import { computeQuote } from '../../../data/services/formula';
 import { derivarTier, SERVICE_VARIABLES } from '../../../data/services/serviceVariables';
@@ -111,6 +111,10 @@ import { SLIDER_DEFAULTS, sliderDefault } from '../../../data/services/decisionT
 import { computeQuoteAtLevel, minContinuousPrice } from '../../../data/services/continuousQuote';
 import { minPriceOf } from '../../../data/services/goals';
 import { SERVICES } from '../../../data/services/catalogCore';
+
+// El precio de lanzamiento vence solo (rateCard.ts · launchActive): se fija una fecha con la oferta vigente.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T12:00:00-05:00') }); });
+afterAll(() => { vi.useRealTimers(); });
 
 describe('ciclo 22 — slider sin tocar muestra lo que se cotiza', () => {
   const ans = { 'modelo-existente': 'no-crear' };

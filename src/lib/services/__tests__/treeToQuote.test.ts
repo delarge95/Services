@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { planFromTreeAnswers } from '../../../data/services/treeToQuote';
 import { SERVICES } from '../../../data/services/catalogCore';
 import { SERVICE_VARIABLES, derivarTier } from '../../../data/services/serviceVariables';
 import { computeQuote } from '../../../data/services/formula';
+
+// El precio de lanzamiento vence solo (rateCard.ts · launchActive): se fija una fecha con la oferta vigente.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T12:00:00-05:00') }); });
+afterAll(() => { vi.useRealTimers(); });
 
 describe('treeToQuote: ver-modelo', () => {
   it('modelo web-ready (glTF) → solo el visor WEB-01', () => {
