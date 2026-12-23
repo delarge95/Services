@@ -9,6 +9,7 @@ import type { ChatContext } from '../../../lib/services/chat/chatIntents';
 import { basicReply } from '../../../lib/services/chat/basicAssistant';
 import type { OpenQuoteAction } from '../../../lib/services/chat/deepLink';
 import { openInCotizador } from '../../../lib/services/chat/deepLink';
+import { isAboutWork } from '../../../lib/services/chat/portfolioTool';
 import { CHAT_ENDPOINT, CHAT_TIMEOUT_MS, CHAT_PRIVACY_NOTE } from '../../../data/services/chatConfig';
 import type { Currency } from '../../../data/services/types';
 
@@ -187,9 +188,9 @@ export function CotizadorChat(props: CotizadorChatProps) {
     setInput('');
     setTyping(true);
     const started = performance.now();
-    const ai = await askAI(history);
+    const ai = isAboutWork(clean) ? null : await askAI(history); // «¿Qué es TwinSight?»: dato fijo, al instante
     const rules = basic(clean); // siempre: mantiene la memoria y aporta sugerencias coherentes
-    const answer: Msg = ai ? { ...ai, chips: rules.chips, actions: ai.actions?.length ? ai.actions : rules.actions } : rules;
+    const answer: Msg = ai ? { ...ai, chips: rules.chips, actions: ai.actions?.length ? ai.actions : rules.actions } : isAboutWork(clean) ? { ...rules, source: undefined } : rules;
     // microinteracción: "escribiendo…" mínimo breve (el modo básico es instantáneo)
     const wait = Math.max(0, Math.min(650, 250 + answer.text.length * 2) - (performance.now() - started));
     setTimeout(() => { setMsgs((m) => [...m, answer]); setTyping(false); }, wait);

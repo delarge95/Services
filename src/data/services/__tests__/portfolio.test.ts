@@ -5,6 +5,8 @@ import { ABOUT, TWINSIGHT, TWINSIGHT_LINKS, WORKS, validateWork } from '../portf
 import { LAUNCH_END_ISO, launchActive } from '../rateCard';
 import { ROOT_OPTIONS } from '../decisionTree';
 import { BRAND } from '../branding';
+import { isAboutWork } from '../../../lib/services/chat/portfolioTool';
+import { basicReply } from '../../../lib/services/chat/basicAssistant';
 
 const pub = (u: string) => resolve(__dirname, '../../../../public', u.replace(/^\//, ''));
 
@@ -33,5 +35,18 @@ describe('precio de lanzamiento: vence solo', () => {
   it('vale todo el último día en Colombia y deja de aplicarse al siguiente', () => {
     expect(launchActive(Date.parse(`${LAUNCH_END_ISO}T23:30:00-05:00`))).toBe(true);
     expect(launchActive(Date.parse(`${LAUNCH_END_ISO}T23:59:59.999-05:00`) + 1)).toBe(false);
+  });
+});
+
+describe('chat: preguntas directas por el trabajo se contestan en la web', () => {
+  it('TwinSight y autor no gastan IA y traen el dato fijo con su enlace', () => {
+    for (const [q, lang] of [['¿Qué es TwinSight?', 'es'], ['What is TwinSight?', 'en'], ['¿Quién es Alex?', 'es']] as const) {
+      expect(isAboutWork(q), q).toBe(true);
+      const r = basicReply(q, { section: 'inicio', currency: 'COP', lang } as never);
+      expect(r.actions?.[0].target, q).toEqual({ kind: 'link', href: TWINSIGHT_LINKS.landing });
+    }
+  });
+  it('un encargo que menciona TwinSight o una tesis sigue yendo a la IA', () => {
+    for (const q of ['Quiero algo como TwinSight para mi producto', 'Un modelo 3D para mi tesis', '¿Cuánto cuesta un TwinSight?', 'video de producto de 30 segundos']) expect(isAboutWork(q), q).toBe(false);
   });
 });
