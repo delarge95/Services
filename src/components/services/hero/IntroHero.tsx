@@ -342,6 +342,7 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
 
     const pivot = new TH.Group(); pivot.visible = false; scene.add(pivot);
     let ready = false, failed = false, disposed = false, compiling = false;
+    let compileJob: Promise<void> | null = null;
     const box = new TH.Box3(), center = new TH.Vector3(), size = new TH.Vector3(1, 0.5, 1);
     let rH = 1.3, radius = 1.5;
     let edges: THREE.LineSegments | null = null, skel: THREE.LineSegments | null = null;
@@ -451,7 +452,8 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       camera.position.set(center.x, center.y + 2, center.z + 6); camera.lookAt(center);
       pivot.visible = true; compiling = true;
       // precompilación con límite: en equipos lentos la barra nunca espera más de 1,5 s
-      try { await Promise.race([renderer.compileAsync(pivot, camera, scene), new Promise((r) => setTimeout(r, 1500))]); } catch { /* compila al primer dibujo */ }
+      compileJob = renderer.compileAsync(pivot, camera, scene).then(() => {}, () => {}).then(() => { compileJob = null; });
+      await Promise.race([compileJob, new Promise((r) => setTimeout(r, 1500))]);
       compiling = false;
       if (disposed) return;
       real!.visible = true; [edges, skel, frontS, frontD].forEach((o) => { o!.visible = true; o!.geometry.setDrawRange(0, Infinity); });
@@ -824,7 +826,10 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       window.removeEventListener('scroll', onScroll); window.removeEventListener('click', onClick);
       html.style.cursor = '';
       delete html.dataset.cxHeroTop;
-      mo.disconnect(); disposables.forEach((d) => d.dispose()); renderer.dispose(); renderer.domElement.remove();
+      mo.disconnect(); renderer.domElement.remove();
+      // 2026-12-23: si se sale de la portada con sombreadores compilando, se libera al terminar (three consulta los materiales con un temporizador y fallaba)
+      const free = () => { disposables.forEach((d) => d.dispose()); renderer.dispose(); };
+      if (compileJob) void compileJob.then(free); else free();
       if (!done) { playedThisLoad = true; delete html.dataset.cxIntro; }
     };
     };
