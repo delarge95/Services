@@ -211,3 +211,33 @@ html:not([data-cx-intro]) .ih-hero:not([data-seq]) .ih-h1 { opacity: 1; }
 /* los botones son enlaces de ancla (funcionan sin JS) */
 a.ih-btn.ih-txt { background: none; border-color: transparent; backdrop-filter: none; padding-inline: 10px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--cx-border-strong); }
 a.ih-btn { display: inline-flex; align-items: center; gap: .4em; box-sizing: border-box; text-decoration: none; }
+
+/* ══ ciclo 49 · recorrido continuo (data-cx-hero='etapas') ═════════════════════════════════════════════
+   La portada queda fija durante 6,8 pantallas de scroll (ST.pin en IntroHero) y el dron no para de moverse. Sin JS, sin WebGL o
+   con movimiento reducido el atributo no existe: la portada mide lo de siempre. */
+html[data-cx-hero='etapas'] .ih-run { height: calc(780svh - 74px); }
+html[data-cx-hero='etapas'] .ih-pin { position: sticky; top: var(--ih-top, 74px); }
+html[data-cx-hero='etapas'] .ih-hero { touch-action: pan-y; }
+.ih-stage { position: absolute; z-index: 1; left: clamp(20px, 6vw, 104px); bottom: clamp(28px, 9vh, 96px); width: min(460px, 34vw); }
+.ih-lns { display: grid; align-items: end; max-width: min(400px, 27vw); }
+/* cada palabra sube y aparece con el scroll (--p entrada, --q salida); van algo solapadas */
+.ih-ln { grid-area: 1 / 1; margin: 0; font: 600 clamp(30px, 3.1vw, 48px)/1.08 var(--cx-display, 'Space Grotesk', system-ui); letter-spacing: -.03em; color: var(--cx-text); text-wrap: balance;
+  visibility: hidden; opacity: calc(1 - var(--q, 0)); transform: translateY(calc(var(--q, 0) * -34px)); }
+.ih-ln span { display: inline-block; white-space: pre; --w: clamp(0, (var(--p, 0) * (var(--n) + 2) - var(--i)) / 2.4, 1); opacity: var(--w); transform: translateY(calc((1 - var(--w)) * .7em)); }
+.ih-st-act { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 22px; margin-top: 30px; }
+.ih-tg { display: inline-flex; align-items: center; gap: 14px; }
+.ih-tg .ih-btn { flex: none; min-width: 124px; }
+.ih-tg > span { font-size: 13px; line-height: 1.45; color: var(--cx-muted); }
+.ih-st-skip { font-size: 14px; color: var(--cx-muted); text-underline-offset: 4px; padding: 6px 0; }
+.ih-st-skip:hover { color: var(--cx-text); }
+.ih-st-skip:focus-visible { outline: 2px solid var(--cx-signal); outline-offset: 3px; border-radius: 4px; }
+@media (max-width: 760px) {
+  html[data-cx-hero='etapas'] .ih-run { height: calc(780svh - 112px); }
+  .ih-stage { left: 20px; right: 20px; width: auto; bottom: 26px; }
+  .ih-lns { max-width: none; } .ih-ln { font-size: 30px; } .ih-st-act { margin-top: 18px; gap: 4px 20px; } .ih-tg .ih-btn { min-height: 44px; } .ih-st-skip { padding: 12px 0; }
+}
+/* hueco para el icono que aterriza sobre las opciones */
+html[data-cx-hero='etapas'] .cx-goals-sec .cx-thread { display: none; }
+@media (min-width: 760px) { html[data-cx-hero='etapas'] .cx-goals-sec { padding-top: 76px; } }
+@media (max-height: 859px) and (min-width: 760px) { html[data-cx-hero='etapas'] .cx-goals-sec .cx-eyebrow { visibility: hidden; height: 72px; } }
+@media (max-width: 759px) { html[data-cx-hero='etapas'] .cx-goals-sec { padding-top: 156px; } }

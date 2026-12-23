@@ -4,6 +4,7 @@
  *  · Amortiguación: la rueda mueve un objetivo; la página lo sigue con un muelle exponencial (sin saltos de 100 px).
  *  · Ciclo 42: más amortiguación y ajuste más fuerte (≤ 55 % adelante, ≤ 6 % atrás) con deslizamiento ease-in-out.
  *  · data-snap-offset resta píxeles al inicio de la sección (un valor grande = lo alto de la página).
+ *  · data-snap-ahead cambia la distancia de atracción hacia delante de esa sección (ciclo 48: tras el recorrido del dron es menor).
  *  · Ajuste: al soltar la rueda (≈160 ms), si el inicio de una sección marcada con [data-snap] queda cerca
  *    (AHEAD de la ventana en la dirección del gesto, BEHIND hacia atrás), la página se asienta en él.
  *    Dentro de secciones más altas que la ventana se lee libre.
@@ -60,7 +61,7 @@ export function installSmoothScroll(): () => void {
       if (!el.offsetParent && el !== document.body) return;
       const top = clamp(Math.round(el.getBoundingClientRect().top + window.scrollY - Number(el.dataset.snapOffset || 0)));   // se acota ANTES de medir (offset 9999 = lo alto)
       const ahead = (top - y) * dir >= 0, d = Math.abs(top - y);
-      if (d <= vh * (ahead ? AHEAD : BEHIND) && d < bd) { bd = d; best = top; }
+      if (d <= vh * (ahead ? Number(el.dataset.snapAhead || AHEAD) : BEHIND) && d < bd) { bd = d; best = top; }
     });
     return best;
   };

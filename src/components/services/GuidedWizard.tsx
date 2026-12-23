@@ -236,7 +236,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
           {/* ciclo 32: pantalla de inicio que se convierte en el hero ("de lo complejo a lo esencial") */}
           {rootChoice !== 'no-se' && <IntroHero lang={en ? 'en' : 'es'} />}
           {/* ciclo 42: la sección ocupa la pantalla completa (como el hero y el trabajo real) y es un punto de ajuste */}
-          <section id="cx-goals" data-snap className="cx-goals-sec">
+          <section id="cx-goals" data-snap data-snap-ahead="0.4" className="cx-goals-sec">
           <i className="cx-thread" aria-hidden="true" />
           <span className="cx-eyebrow" data-fly>{en ? '3D · Web · AI — quote in 1 minute' : '3D · Web · IA — cotiza en 1 minuto'}</span>
           {/* ciclo 38: el título sale de la explosión del dron en LINEART y se rellena al asentarse (o con el cursor) */}

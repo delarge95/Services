@@ -191,6 +191,8 @@ export function GoalPlates({ options, onPick, lang = 'es' }: { options: PlateOpt
         const top = b.y - sy, k = reduce ? 1 : wide ? outE(kAll - i * 0.03) : outE((vh * 0.98 - top) / (vh * 0.62) - (plates.includes(e) ? (plates.indexOf(e) % 3) * 0.05 : 0));
         e.classList.toggle('cx-mono', k < 1);
         if (k >= 1) { e.style.transform = ''; e.style.opacity = ''; return; }
+        // ciclo 48: con el recorrido por etapas el dron llega aquí convertido en icono; los textos suben en su sitio, sin cruzarse con él
+        if (document.documentElement.dataset.cxHero === 'etapas') { e.style.transform = `translate3d(0, ${(56 * (1 - k)).toFixed(1)}px, 0)`; e.style.opacity = Math.max(0, k * 1.6 - 0.6).toFixed(3); return; }
         const cx = b.x - sx + b.w / 2, cy = top + b.h / 2, dx = (dc.x - cx) * (1 - k), dy = (dc.y - cy) * (1 - k);
         e.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${(0.28 + 0.72 * k).toFixed(3)}) rotate(${((1 - k) * (i % 2 ? 9 : -9)).toFixed(2)}deg)`;
         e.style.opacity = Math.min(1, k * 1.5).toFixed(3);
