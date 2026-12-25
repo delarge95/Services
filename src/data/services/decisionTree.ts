@@ -196,7 +196,7 @@ export const WEB3D_BRANCHES: Record<string, TreeBranch> = {
         question: '¿Cómo es la superficie de tu producto?',
         help: 'De formas duras y prismáticas a curvas orgánicas. El extremo esculpido se acota en una sesión de discovery.',
         type: 'slider',
-        slider: { min: 1, max: 5, step: 0.1, unit: 'superficie', preview: 'surface-morph', continuous: true,
+        slider: { min: 1, max: 5, step: 0.1, unit: '', preview: 'surface-morph', continuous: true,
           tierMap: [{max:2,tier:'S'},{max:3,tier:'M'},{max:4,tier:'L'},{max:5,tier:'XL'}] },
       },
       // 'estilo' retirada por decisión de producto (2026-08-30): no aportaba al precio.
@@ -303,7 +303,7 @@ export const WEB3D_BRANCHES: Record<string, TreeBranch> = {
         question: '¿Cómo es la superficie de tu producto?',
         help: 'De formas duras y prismáticas a curvas orgánicas. El extremo esculpido se acota en una sesión de discovery.',
         type: 'slider',
-        slider: { min: 1, max: 5, step: 0.1, unit: 'superficie', preview: 'surface-morph', continuous: true,
+        slider: { min: 1, max: 5, step: 0.1, unit: '', preview: 'surface-morph', continuous: true,
           tierMap: [{max:2,tier:'S'},{max:3,tier:'M'},{max:4,tier:'L'},{max:5,tier:'XL'}] },
       },
       // 'estilo' retirada por decisión de producto (2026-08-30): no aportaba al precio.
@@ -393,7 +393,7 @@ export const WEB3D_BRANCHES: Record<string, TreeBranch> = {
         question: '¿Cómo es la superficie de tu producto?',
         help: 'De formas duras y prismáticas a curvas orgánicas. El extremo esculpido se acota en discovery.',
         type: 'slider',
-        slider: { min: 1, max: 5, step: 0.1, unit: 'superficie', preview: 'surface-morph', continuous: true,
+        slider: { min: 1, max: 5, step: 0.1, unit: '', preview: 'surface-morph', continuous: true,
           tierMap: [{max:2,tier:'S'},{max:3,tier:'M'},{max:4,tier:'L'},{max:5,tier:'XL'}] },
       },
       {
@@ -453,7 +453,7 @@ export const WEB3D_BRANCHES: Record<string, TreeBranch> = {
         question: '¿Cómo es la superficie de tu producto?',
         help: 'De formas duras y prismáticas a curvas orgánicas. El extremo esculpido se acota en discovery.',
         type: 'slider',
-        slider: { min: 1, max: 5, step: 0.1, unit: 'superficie', preview: 'surface-morph', continuous: true,
+        slider: { min: 1, max: 5, step: 0.1, unit: '', preview: 'surface-morph', continuous: true,
           tierMap: [{max:2,tier:'S'},{max:3,tier:'M'},{max:4,tier:'L'},{max:5,tier:'XL'}] },
       },
       {

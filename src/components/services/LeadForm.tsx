@@ -38,7 +38,7 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
 const TXT = {
   es: {
     title: 'Envíame esta cotización',
-    intro: 'Déjame tu contacto y recibo la cotización exacta que acabas de armar. Respondo en menos de 24 h.',
+    intro: 'Déjame tu contacto y me llegará la cotización que acabas de armar. Respondo en menos de 24 h.',
     name: 'Nombre', email: 'Correo', whatsapp: 'WhatsApp', message: 'Mensaje (opcional)',
     hintContact: 'Basta con uno de los dos: correo o WhatsApp.',
     waHint: 'Con código de país, p. ej. +57…',
@@ -48,14 +48,14 @@ const TXT = {
     okTitle: 'Recibido', ok: 'Gracias, recibí tu cotización. Te respondo en menos de 24 h por el medio que dejaste.',
     errTitle: 'No se pudo enviar', errGeneric: 'El envío automático falló. Puedes escribirme directamente con la misma cotización:',
     errDaily: 'Hoy ya se enviaron varias cotizaciones desde esta conexión. Puedes escribirme directamente:',
-    viaWa: 'Enviar por WhatsApp', viaMail: 'Enviar por email',
+    viaWa: 'Enviar por WhatsApp', viaMail: 'Enviar por correo',
     fix: 'Revisa los campos marcados.',
     e: { name: 'Escribe tu nombre (mínimo 2 letras).', contact: 'Indica un correo o un WhatsApp.', email: 'Revisa el correo.', whatsapp: 'Revisa el WhatsApp: con código de país, 8 a 15 dígitos.', consent: 'Marca la casilla para poder enviar.', message: 'El mensaje es demasiado largo.' } as Record<string, string>,
     subject: 'Cotización de proyecto 3D',
   },
   en: {
     title: 'Send me this quote',
-    intro: 'Leave your contact and I get the exact quote you just built. I reply within 24 h.',
+    intro: 'Leave your contact and I’ll receive the exact quote you just built. I reply within 24 h.',
     name: 'Name', email: 'Email', whatsapp: 'WhatsApp', message: 'Message (optional)',
     hintContact: 'One of the two is enough: email or WhatsApp.',
     waHint: 'With country code, e.g. +57…',

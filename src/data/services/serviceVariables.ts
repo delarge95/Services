@@ -56,7 +56,7 @@ export const SERVICE_VARIABLES: Record<string, ServiceConfig> = {
         tierMap: [{ maxVal: 3, tier: 'S' }, { maxVal: 6, tier: 'M' }, { maxVal: 99, tier: 'L' }],
       },
       {
-        id: 'setDressing', preguntaEs: '¿Necesitas set dressing (props, ambiente)?',
+        id: 'setDressing', preguntaEs: '¿Necesitas ambientación (objetos y entorno)?',
         type: 'toggle',
         tierSiActivo: 'L',
       },
@@ -134,7 +134,7 @@ export const SERVICE_VARIABLES: Record<string, ServiceConfig> = {
       },
       {
         id: 'tipoSuperficie', preguntaEs: '¿Cómo es la superficie del producto?',
-        type: 'number', min: 1, max: 5, step: 1, unidadEs: 'superficie',
+        type: 'number', min: 1, max: 5, step: 1, unidadEs: '',
         tierMap: [{ maxVal: 2, tier: 'S' }, { maxVal: 3, tier: 'M' }, { maxVal: 4, tier: 'L' }, { maxVal: 5, tier: 'XL' }],
       },
       {
@@ -330,7 +330,7 @@ export const SERVICE_VARIABLES: Record<string, ServiceConfig> = {
       {
         id: 'numSKUs', preguntaEs: '¿Para cuántos productos distintos servirá?',
         ayudaEs: 'Cada producto con su propio modelo 3D dentro de la misma app. Si es uno solo, deja 1.',
-        type: 'number', min: 1, max: 100, step: 1, unidadEs: 'SKUs',
+        type: 'number', min: 1, max: 100, step: 1, unidadEs: 'productos',
         tierMap: [{ maxVal: 5, tier: 'S' }, { maxVal: 20, tier: 'M' }, { maxVal: 100, tier: 'L' }],
       },
       {

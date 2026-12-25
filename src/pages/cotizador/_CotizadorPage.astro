@@ -75,8 +75,12 @@ const faq = faqFor(lang);
         /* DESPACHO-17 P0-1: enlace compartido (?svc=…&cur=&fc=&urg=&qty=&v=) → sin velo. Mismo criterio que
            decodeShare (share.ts): sin `svc` no hay estado que restaurar, así que solo `svc=` cuenta. */
         if (/[?&]svc=[^&]/.test(location.search)) back = true;
+        /* 2026-12-25: el contenido va primero en móvil, con ahorro de datos, si se llega desde la web principal o TwinSight, o a una sección */
+        if (window.innerWidth < 768 || (navigator.connection && navigator.connection.saveData) || location.hash) back = true;
+        try { if (/(^|\.)alexwoodcock\.me$/.test(new URL(document.referrer).hostname)) back = true; } catch (e) { /* sin referente */ }
+        if (/[?&]intro=larga(&|$)/.test(location.search)) back = false;
         /* 2026-12-23: la intro se ve una vez por sesión; al volver (p. ej. desde TwinSight) se entra directo */
-        if (!/[?&]introAt=/.test(location.search) && sessionStorage.getItem('cx-intro') === '1') back = true;
+        if (!/[?&](introAt=|intro=larga)/.test(location.search) && sessionStorage.getItem('cx-intro') === '1') back = true;
         if (!back && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.dataset.cxIntro = 'pre';
       } catch (e) { /* sin intro */ }
       /* red de seguridad: si la isla no llega a montar, nunca dejar la página a oscuras */
@@ -85,7 +89,9 @@ const faq = faqFor(lang);
     <script is:inline>
       /* Tema ANTES del primer pintado (evita flash blanco en modo oscuro). */
       try {
-        var t = localStorage.getItem('cx-theme');
+        /* cookie compartida con alexwoodcock.me y TwinSight: manda la última elección del visitante en cualquiera de las tres webs */
+        var ck = (document.cookie.match(/(?:^|; )tema=(claro|oscuro)/) || [])[1];
+        var t = ck ? (ck === 'oscuro' ? 'dark' : 'light') : localStorage.getItem('cx-theme');
         if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.cxTheme = t;
         document.documentElement.style.background = t === 'dark' ? '#0a0b0d' : '#f4f6f9';
@@ -148,6 +154,7 @@ const faq = faqFor(lang);
     </style>
   </head>
   <body style="margin:0; font-family:-apple-system,'Segoe UI',Inter,system-ui,sans-serif; background:#f4f6f9;">
+    <noscript><p style="padding:16px 20px;margin:0">{lang === 'es' ? 'El cotizador necesita JavaScript. Escríbeme a 3d@alexwoodcock.me y te paso un rango.' : 'The estimator needs JavaScript. Write to 3d@alexwoodcock.me and I’ll send you a range.'}</p></noscript>
     <CotizadorRedesign client:load lang={lang} />
     <section class="cxseo" data-noprint aria-label={c.aria}>
       {/* 2026-12-24: un solo pie. Todo el texto sigue en el HTML, dentro de un desplegable; a la vista queda el cambio de idioma */}

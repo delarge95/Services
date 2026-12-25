@@ -1,4 +1,5 @@
 import './cotizador.css';
+import { withUnit } from '../../lib/services/unitLabel';
 import { Package } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SERVICES } from '../../data/services/catalogCore';
@@ -572,7 +573,7 @@ function VariableControl({ v, value, unsure, recReason, onChange, onToggleUnsure
       <div style={{ marginBottom: 18, opacity: unsure ? 0.72 : 1 }}>
         <label style={{ ...lbl, fontSize: 15 }}>{head}</label>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-          <strong style={{ fontSize: 22, color: 'var(--cx-accent)' }}>{current} {v.unidadEs}</strong>
+          <strong style={{ fontSize: 22, color: 'var(--cx-accent)' }}>{withUnit(current, v.unidadEs)}</strong>
         </div>
         <input type="range" min={v.min} max={v.max} step={v.step ?? 1} value={current}
           onChange={(e) => onChange(Number(e.target.value))}

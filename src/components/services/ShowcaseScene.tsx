@@ -725,7 +725,8 @@ async function buildGame(ctx: Ctx): Promise<Built> {
     clearAll();
     score = 0; lives = 3; speed = LEVELS[0].speed; over = false; playing = true; elapsed = 0; level = 0; streak = 0; mult = 1;
     gateCd = 0; shield = false; weapon = null; weaponT = 0; magnetT = 0; shieldRing.visible = false;
-    screen.style.display = 'none'; renderHud(); renderTool(); banner(0);
+    paused = false; keys.clear(); screen.style.display = 'none'; renderHud(); renderTool(); banner(0);
+    ctx.canvas.focus({ preventScroll: true });
     startAt = performance.now();
     ctx.canvas.style.cursor = 'none'; ctx.canvas.style.touchAction = 'none';
   };
@@ -743,6 +744,19 @@ async function buildGame(ctx: Ctx): Promise<Built> {
     target.x = Math.max(-viewW / 2 + 0.8, Math.min(viewW / 2 - 0.8, target.x));
     target.z = Math.max(-viewH / 2 + 0.8, Math.min(viewH / 2 - 0.8, target.z));
   };
+  // teclado: flechas o WASD mueven el dron; espacio o Esc pausan
+  const keys = new Set<string>(); let paused = false;
+  const DIR: Record<string, [number, number]> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] };
+  const onKey = (e: KeyboardEvent) => {
+    if (!playing || (e.target as HTMLElement | null)?.closest?.('input,textarea,select')) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'escape') { e.preventDefault(); paused = !paused; keys.clear(); lvlEl.innerHTML = paused ? `<b>❚❚</b><span>${ctx.lang === 'en' ? 'Paused · press space' : 'En pausa · pulsa espacio'}</span>` : ''; lvlEl.classList.toggle('on', paused); return; }
+    if (k in DIR) { e.preventDefault(); keys.add(k); }
+  };
+  const offKey = (e: KeyboardEvent) => { keys.delete(e.key.toLowerCase()); };
+  window.addEventListener('keydown', onKey); window.addEventListener('keyup', offKey);
+  ctx.canvas.tabIndex = 0; ctx.canvas.setAttribute('role', 'img');
+  ctx.canvas.setAttribute('aria-label', ctx.lang === 'en' ? 'Minigame: move the drone with the arrow keys or WASD; space pauses' : 'Minijuego: mueve el dron con las flechas o WASD; espacio pausa');
   ctx.canvas.addEventListener('pointermove', onMove);
   ctx.canvas.addEventListener('pointerdown', onMove);
 
@@ -818,6 +832,7 @@ async function buildGame(ctx: Ctx): Promise<Built> {
       fxDisposables.forEach((d) => d.dispose());
       particles.forEach((p) => (p.m.material as THREE.Material).dispose());
       rings.forEach((r) => (r.m.material as THREE.Material).dispose());
+      window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', offKey);
       ctx.canvas.removeEventListener('pointermove', onMove); ctx.canvas.removeEventListener('pointerdown', onMove);
       ctx.canvas.style.cursor = ''; ctx.canvas.style.touchAction = '';
     },
@@ -830,6 +845,8 @@ async function buildGame(ctx: Ctx): Promise<Built> {
         lastAspect = asp; viewH = vN; viewW = viewH * asp;
         cam.left = -viewW / 2; cam.right = viewW / 2; cam.top = viewH / 2; cam.bottom = -viewH / 2; cam.updateProjectionMatrix();
       }
+      if (paused && playing) return;
+      for (const k of keys) { target.x = Math.max(-viewW / 2 + 0.8, Math.min(viewW / 2 - 0.8, target.x + DIR[k][0] * dt * 13)); target.z = Math.max(-viewH / 2 + 0.8, Math.min(viewH / 2 - 0.8, target.z + DIR[k][1] * dt * 13)); }
       grid.position.z = (t * speed) % 1;
       holder.position.lerp(playing ? target : new THREE.Vector3(Math.sin(t) * 1.5, 0, 1.5), Math.min(1, dt * 8));
       const vx = (holder.position.x - lastX) / Math.max(dt, 1e-3); lastX = holder.position.x;

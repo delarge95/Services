@@ -16,7 +16,7 @@ import { optionVisual, FAMILY_PHOTO } from '../../data/services/optionVisuals';
 import { getRateCard } from '../../data/services/formula';
 import { computeQuoteContinuous, minContinuousPrice } from '../../data/services/continuousQuote';
 import { CotizadorChat } from './chat/CotizadorChat';
-import { LAUNCH_DISCOUNT } from '../../data/services/rateCard';
+import { LAUNCH_DISCOUNT, launchActive } from '../../data/services/rateCard';
 import { SERVICE_VARIABLES, derivarTier, recommendedValue } from '../../data/services/serviceVariables';
 import type { ServiceVariable } from '../../data/services/serviceVariables';
 import { BRAND } from '../../data/services/branding';
@@ -37,7 +37,8 @@ import { GuidedWizard, WizardEditInline } from './GuidedWizard';
 import { PriceBar, PriceHero } from './PriceDisplay';
 import { planFromTreeAnswers } from '../../data/services/treeToQuote';
 import { RefDropzone } from './RefDropzone';
-import { useStepNav } from './stepNav';
+import { withUnit } from '../../lib/services/unitLabel';
+import { useStepNav, pushStep } from './stepNav';
 import { SunIcon, MoonIcon, HomeIcon, GearIcon, ExternalIcon } from './icons';
 
 /** Etiqueta/nota de un pick en el idioma activo (fallback: español). */
@@ -126,6 +127,20 @@ export function launchPriceNote(lang: Lang): string {
     ? EN.launchPrice(until, LAUNCH_DISCOUNT.defaultPct)
     : `Precio de lanzamiento (−${LAUNCH_DISCOUNT.defaultPct} %)${until ? `, hasta el ${until}` : ''}`;
 }
+/** Días de validez: 15, o hasta el último día del precio de lanzamiento si la cotización lo lleva (nunca se promete después). */
+export function validityDays(withLaunch: boolean, now: Date = new Date()): number {
+  const end = launchEndIso();
+  if (!withLaunch || !end || !launchActive(now.getTime())) return 15;
+  const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
+  const today = new Date(now.getTime() - 5 * 3600000).toISOString().slice(0, 10);   // fecha en Colombia (UTC−5)
+  return Math.max(0, Math.min(15, day(end) - day(today)));
+}
+/** «Rango orientativo · válido 15 días» o «… hasta el 31 dic 2026» cuando el descuento vence antes. */
+export function validityNote(lang: Lang, withLaunch: boolean, now: Date = new Date()): string {
+  const until = validityDays(withLaunch, now) < 15 ? launchEndLabel(lang) : null;
+  if (lang === 'en') return until ? `Indicative range · valid until ${until}` : EN.rangeValidity;
+  return until ? `Rango orientativo · válido hasta el ${until}` : 'Rango orientativo · válido 15 días';
+}
 /** El interruptor «Descuento lanzamiento» queda oculto por decisión de la auditoría (P1-6): el cliente no debe poder
  *  apagar un descuento que figura en la oferta. El código del interruptor se conserva (Regla de Oro) y es accesible. */
 const SHOW_LAUNCH_TOGGLE = false;
@@ -194,11 +209,12 @@ export function buildFormalQuote(c: QuoteCtx, now: Date = new Date()): FormalQuo
   if (urgencyPct) adjustments.push(es ? `Urgencia ${urgency === '72h' ? 'pronto' : 'crítica'} (+${urgencyPct} %)` : `${urgency === '72h' ? 'Rush' : 'Critical'} urgency (+${urgencyPct}%)`);
   if (firstClient && LAUNCH_DISCOUNT.activo) adjustments.push(es ? `Descuento de lanzamiento (−${LAUNCH_DISCOUNT.defaultPct} %)` : `Launch discount (−${LAUNCH_DISCOUNT.defaultPct}%)`);
   if (bundle > 0) adjustments.push(es ? `Agrupación de ${numServicios} servicios (−${bundle} %)` : `${numServicios}-service bundle (−${bundle}%)`);
+  const validDays = validityDays(firstClient, now);
   const fmtVal = (v: ServiceVariable, x: unknown): string | null => {
     if (x === undefined || x === null || x === '') return null;
     const en = VARS_EN[svc.id]?.[v.id];
     if (typeof x === 'boolean') return x ? (es ? 'Sí' : 'Yes') : 'No';
-    if (typeof x === 'number') { const unit = es ? v.unidadEs : en?.unit ?? v.unidadEs; return `${x}${unit ? ` ${unit}` : ''}`; }
+    if (typeof x === 'number') { const unit = es ? v.unidadEs : en?.unit ?? v.unidadEs; return withUnit(x, unit); }
     return es ? String(x) : en?.opciones?.[String(x)] ?? String(x);
   };
   const config: [string, string][] = [];
@@ -209,7 +225,7 @@ export function buildFormalQuote(c: QuoteCtx, now: Date = new Date()): FormalQuo
     if (config.length >= 8) break;
   }
   return {
-    lang: es ? 'es' : 'en', id: qId, date: now, validDays: 15, currency,
+    lang: es ? 'es' : 'en', id: qId, date: now, validDays, currency,
     main: { name: svcName, code: svc.id, tier, tierLabel: tierName, min: quote.totalMin, max: quote.totalMax },
     extras: extraQuotes.map((e) => ({ name: pickLabel(e.pick, lang), code: e.pick.serviceId, tier: e.tier, min: e.quote.totalMin, max: e.quote.totalMax })),
     adjustments, total: totalProyecto ?? { min: quote.totalMin, max: quote.totalMax }, delivery: entregaDias,
@@ -611,6 +627,7 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
   // pero sigue siendo el botón y la zona de hover).
   const brandSrcRef = useRef<HTMLSpanElement>(null);
   const [brandPos, setBrandPos] = useState<{ l: number; t: number } | null>(null);
+
   useEffect(() => {
     const el = brandSrcRef.current; if (!el) return;
     let raf = 0;
@@ -654,6 +671,13 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
     document.body.style.background = theme === 'dark' ? '#0b0b0f' : '#fbfbfd';
   }, [theme]);
 
+  /** Elección del visitante: se comparte con alexwoodcock.me y TwinSight mediante la cookie `tema`. */
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    try { if (location.hostname.endsWith('alexwoodcock.me')) document.cookie = `tema=${next === 'dark' ? 'oscuro' : 'claro'};domain=alexwoodcock.me;path=/;max-age=31536000;samesite=lax;secure`; } catch { /* sin cookies */ }
+  };
+
   // ── Historial (ciclo 6): restaura config ↔ wizard al navegar atrás/adelante ──
   useEffect(() => {
     const onPop = () => {
@@ -678,10 +702,24 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
 
   // ── Ciclo 11: ENLACE COMPARTIDO CON ESTADO. Al abrir la página con params
   // (?svc=&cur=&fc=&urg=&qty=&v=), decodeShare restaura la cotización EXACTA:
-  // mismo servicio, valores, moneda, urgencia, descuento y cantidad. Los extras
-  // del wizard no viajan en la URL (encodeShare no los codifica) — se documenta. ──
+  // mismo servicio, valores, moneda, urgencia, descuento, cantidad y servicios añadidos
+  // (estos últimos desde el 2026-12-25). ──
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    // 2026-12-25: recargar en la pantalla de precio conserva la cotización (la guarda el efecto de abajo en el historial)
+    const h = window.history.state;
+    const saved = h?.cx === 'cotizador' && h.config ? (h.plan as WizardQuotePlan | undefined) : undefined;
+    if (saved?.picks?.[0]) {
+      setServiceId(saved.picks[0].serviceId); setVals(saved.picks[0].vals); setExtras(saved.picks.slice(1));
+      if (h.draft) setWizardDraft(h.draft);
+      if (h.opts) { setUrgency(h.opts.urgency ?? 'none'); setQuantity(h.opts.quantity ?? 1); setFirstClient(h.opts.firstClient !== false); setCurrency(h.opts.currency === 'USD' ? 'USD' : 'COP'); }
+      return;
+    }
+    if (window.location.hash === '#minijuego') {   // enlace directo al minijuego (desde alexwoodcock.me)
+      window.dispatchEvent(new CustomEvent('cx-open-quote', { detail: { kind: 'wizard', rootChoice: 'web-3d', subChoice: 'web-app', answers: { 'tipo-app': 'juego' } } }));
+      let n = 0; const t = setInterval(() => { const el = document.querySelector('.sc-wrap'); if (el || ++n > 40) clearInterval(t); el?.scrollIntoView({ block: 'center', behavior: 'auto' }); }, 150);
+      return;
+    }
     const st = decodeShare(window.location.search);
     if (!st) return;
     setCurrency(st.currency);
@@ -690,7 +728,12 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
     setQuantity(st.quantity);
     setServiceId(st.serviceId);
     setVals(st.vals);
-    setExtras([]);
+    setExtras((st.extras ?? []).filter((e) => SERVICES.some((s) => s.id === e.serviceId)).map((e) => ({
+      serviceId: e.serviceId, vals: e.vals, role: 'complemento' as const,
+      // solo rótulos conocidos: el enlace lo puede escribir cualquiera
+      labelEs: e.labelEs in EXTRA_LABELS_EN ? e.labelEs : NAME_ES_DISPLAY[e.serviceId] ?? e.serviceId,
+      notaEs: e.notaEs && e.notaEs in EXTRA_NOTAS_EN ? e.notaEs : undefined,
+    })));
   }, []);
 
   // ciclo 26: "Abrir en el cotizador" (asistente). Si el wizard NO está montado (vista de
@@ -702,12 +745,12 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
       if (!t) return;
       if (t.kind === 'config' && t.serviceId) {
         setMode('guided'); setServiceId(t.serviceId); setVals(t.vals ?? {}); setExtras([]);
-        window.history.pushState({ cx: 'cotizador', config: t.serviceId }, '');
+        pushStep({ cx: 'cotizador', config: t.serviceId });
         window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
         return;
       }
       if (t.kind === 'wizard' && (serviceIdRef.current || modeRef.current !== 'guided')) {
-        window.history.pushState({ cx: 'cotizador', level: t.subChoice ? 3 : 2, rootChoice: t.rootChoice, subChoice: t.subChoice, answers: t.answers ?? {} }, '');
+        pushStep({ cx: 'cotizador', level: t.subChoice ? 3 : 2, rootChoice: t.rootChoice, subChoice: t.subChoice, answers: t.answers ?? {} });
         setServiceId(''); setExtras([]); setMode('guided');
         window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       }
@@ -872,9 +915,20 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
   // La URL de compartición SIEMPRE apunta a BRAND.quoteUrl (nunca a
   // window.location, para no filtrar el dominio del dev). ──
   const shareState: ShareState = useMemo(
-    () => ({ serviceId, vals, currency, firstClient, urgency, quantity }),
-    [serviceId, vals, currency, firstClient, urgency, quantity],
+    () => ({ serviceId, vals, currency, firstClient, urgency, quantity, ...(extras.length ? { extras: extras.map(({ serviceId: id, vals: v, labelEs, notaEs }) => ({ serviceId: id, vals: v, labelEs, notaEs })) } : {}) }),
+    [serviceId, vals, currency, firstClient, urgency, quantity, extras],
   );
+  // La pantalla de precio guarda su estado en la entrada del historial: recargar o volver con Atrás la recupera entera.
+  useEffect(() => {
+    const h = window.history.state;
+    if (!serviceId || h?.cx !== 'cotizador' || h.config !== serviceId) return;
+    const first = (h.plan as WizardQuotePlan | undefined)?.picks?.[0];
+    const plan: WizardQuotePlan = {
+      rootChoice: wizardDraft?.rootChoice ?? h.plan?.rootChoice ?? '', subChoice: wizardDraft?.subChoice ?? h.plan?.subChoice ?? '',
+      picks: [{ role: 'principal', labelEs: '', ...(first ?? {}), serviceId, vals }, ...extras],
+    };
+    window.history.replaceState({ ...h, plan, draft: wizardDraft ?? h.draft, opts: { urgency, quantity, firstClient, currency } }, '');
+  }, [serviceId, vals, extras, wizardDraft, urgency, quantity, firstClient, currency]);
   const qId = useMemo(() => (svc ? quoteId(shareState) : ''), [svc, shareState]);
   const shareUrl = useMemo(
     // 2026-12-23: en inglés se comparte la ruta inglesa (antes el destinatario abría la página en español)
@@ -925,6 +979,7 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
     <div className="cx-root" data-theme={theme} style={{ minHeight: '100vh', background: 'var(--cx-bg)', position: 'relative' }}>
       {/* ciclo 24: fondo WebGL de cubos retirado del montaje (canvas a pantalla completa
           renderizando oculto); el fondo es la retícula CSS de cotizador-brand.css. */}
+      <a className="cx-skip" href="#contenido" data-noprint>{lang === 'es' ? 'Saltar al contenido' : 'Skip to content'}</a>
       {/* ciclo 27: en móvil la barra no es fija → Atrás flotante (simétrico al botón del chat) */}
       {canGoBack && <button type="button" onClick={navBack} className="cx-navback-float" data-noprint aria-label={lang === 'es' ? 'Atrás' : 'Back'}>←</button>}
       {/* ciclo 24: asistente con cotización real, montado en toda la página (antes solo en DirectCotizador, que no se usa) */}
@@ -1059,7 +1114,7 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
       }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           {/* ciclo 27: Atrás SIEMPRE visible en la barra superior (deshabilitado en el inicio) */}
-          <button onClick={navBack} disabled={!canGoBack} className="cx-navback" aria-label={lang === 'es' ? 'Atrás' : 'Back'} title={lang === 'es' ? 'Atrás' : 'Back'}>←</button>
+          {canGoBack && <button onClick={navBack} className="cx-navback" aria-label={lang === 'es' ? 'Atrás' : 'Back'} title={lang === 'es' ? 'Atrás' : 'Back'}>←</button>}
           <button onClick={goHome} className="cx-home" aria-label={lang === 'es' ? 'Inicio' : 'Home'} title={lang === 'es' ? 'Inicio' : 'Home'}
             style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '50%', background: 'var(--cx-tile)', border: 'none', cursor: 'pointer', color: 'var(--cx-text)' }}>
             <HomeIcon size={16} />
@@ -1085,12 +1140,13 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
           {/* ciclo 41: «Cotizar» y «Catálogo» retirados de la barra (decisión del usuario) */}
           {/* 2026-12-23: portafolio — TwinSight es el enlace principal */}
           <div className="pf-nav">
-            <a className="main" href={BRAND.prototypeUrl} target="_blank" rel="noopener">TwinSight <span aria-hidden="true">&nbsp;↗</span><span className="pf-sr">{lang === 'es' ? ' (se abre en una pestaña nueva)' : ' (opens in a new tab)'}</span></a>
+            <a className="main" href={lang === 'en' ? `${BRAND.prototypeUrl}en/` : BRAND.prototypeUrl} target="_blank" rel="noopener">TwinSight <span aria-hidden="true">&nbsp;↗</span><span className="pf-sr">{lang === 'es' ? ' (se abre en una pestaña nueva)' : ' (opens in a new tab)'}</span></a>
+            <a href={lang === 'en' ? 'https://alexwoodcock.me/en/' : 'https://alexwoodcock.me/'}>{lang === 'es' ? 'Portafolio' : 'Portfolio'}</a>
             <button type="button" onClick={() => goSection('.cx-show')}>{lang === 'es' ? 'Trabajo' : 'Work'}</button>
             <button type="button" onClick={() => goSection('#cx-about')}>{lang === 'es' ? 'Sobre mí' : 'About'}</button>
           </div>
           {/* Tema claro/oscuro */}
-          <button onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? (lang === 'en' ? EN.a11y.lightMode : 'Modo claro') : (lang === 'en' ? EN.a11y.darkMode : 'Modo oscuro')}
+          <button onClick={toggleTheme} aria-label={theme === 'dark' ? (lang === 'en' ? EN.a11y.lightMode : 'Modo claro') : (lang === 'en' ? EN.a11y.darkMode : 'Modo oscuro')}
             style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: '50%', background: 'var(--cx-tile)', border: 'none', cursor: 'pointer', color: 'var(--cx-text)' }}>
             <ThemeIcon dark={theme === 'dark'} />
           </button>
@@ -1122,7 +1178,7 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
         </div>
       </nav>
 
-      <div className="cx-content">
+      <main id="contenido" tabIndex={-1} className="cx-content">
         {/* ═══ MODO GUIADO ═══ */}
         {mode === 'guided' && !svc && <GuidedWizard onComplete={applyPlan} onProgress={setLivePlan} lang={lang} homeSignal={homeKey}
           priceSlot={wizardLevel === 3 && liveQuote ? <PriceBar min={liveQuote.min} max={liveQuote.max} currency={currency} lang={lang} /> : null} />}
@@ -1140,10 +1196,11 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
             UN botón principal; el resto (correo, qué incluye, pago, ajustes, quién hay detrás) plegado ═══ */}
         {mode === 'guided' && svc && (
           <section className="cx-result" data-step>
-            <button type="button" onClick={() => { if (typeof window !== 'undefined') window.history.back(); }} data-noprint className="cx-back"
+            <button type="button" onClick={navBack} data-noprint className="cx-back"
               style={{ fontWeight: 600, color: 'var(--cx-accent)' }}>
               {lang === 'es' ? '← Cambiar servicio' : EN.changeService}
             </button>
+            <p className="cx-stepno" data-noprint>{lang === 'es' ? 'Paso 3 de 3 · Tu precio' : 'Step 3 of 3 · Your price'}</p>
             <h1 data-step-title tabIndex={-1} className="cx-lt-title cx-res-title">{lang === 'en' ? (CATALOG_EN[svc.id]?.name ?? svc.nameEs) : NAME_ES_DISPLAY[svc.id] ?? svc.nameEs}</h1>
 
             {quote && tier ? (
@@ -1161,8 +1218,8 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
                     <PriceHero label={lang === 'en' ? EN.yourProject(numServicios) : `Tu proyecto · ${numServicios} servicios`} min={totalProyecto.min} max={totalProyecto.max} currency={currency} lang={lang} />
                   ) : (
                     <PriceHero label={lang === 'en'
-                      ? `${tier} · ${EN.tierNames[tier] ?? ''} ${EN.tierWord}`
-                      : `${tier} · Nivel ${tier === 'XS' ? 'esencial' : tier === 'S' ? 'estándar' : tier === 'M' ? 'profesional' : tier === 'L' ? 'premium' : 'máximo'}`}
+                      ? `${EN.tierNames[tier] ?? tier} ${EN.tierWord}`
+                      : `Nivel ${tier === 'XS' ? 'esencial' : tier === 'S' ? 'estándar' : tier === 'M' ? 'profesional' : tier === 'L' ? 'premium' : 'máximo'}`}
                       min={quote.totalMin} max={quote.totalMax} currency={currency} lang={lang} />
                   )}
                   {firstClient && LAUNCH_DISCOUNT.activo && <p className="cx-launch-note cx-res-note">{launchPriceNote(lang)}</p>}
@@ -1170,7 +1227,11 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
                     <span>{lang === 'es' ? 'Entrega' : EN.delivery}</span>
                     <strong>{entregaDias ? `${entregaDias[0] === entregaDias[1] ? entregaDias[0] : `${entregaDias[0]}–${entregaDias[1]}`} ${lang === 'en' ? 'business days' : 'días hábiles'}` : '—'}</strong>
                   </p>
-                  <p className="cx-res-valid">{lang === 'es' ? 'Rango orientativo · válida 15 días' : EN.rangeValidity}</p>
+                  <p className="cx-res-valid">{validityNote(lang, firstClient)}</p>
+
+                  {svc.id === 'RND-01' && String(vals.pipelineImagen ?? '').startsWith('Solo IA') && (
+                    <p className="cx-res-hint">{lang === 'es' ? 'Este precio es para imágenes generadas con IA, sin modelo 3D. Si necesitas medidas y materiales exactos, cámbialo en «Ajustar detalles».' : 'This price is for AI-generated images, with no 3D model. If you need exact dimensions and materials, change it under “Adjust details”.'}</p>
+                  )}
 
                   <div className="cx-urg" data-noprint role="group" aria-label={lang === 'es' ? 'Urgencia' : 'Urgency'}>
                     {([['none', lang === 'es' ? 'Normal' : EN.urgency.normal], ['72h', lang === 'es' ? 'Pronto +30%' : EN.urgency.soon], ['24h', lang === 'es' ? 'Crítico +50%' : EN.urgency.critical]] as const).map(([id, label]) => (
@@ -1178,6 +1239,12 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
                         style={{ background: urgency === id ? 'var(--cx-accent-soft)' : 'transparent' }}>{label}</button>
                     ))}
                   </div>
+                  {urgencyPct > 0 && ((firstClient && LAUNCH_DISCOUNT.activo) || bundlePct(numServicios, 0) > 0) && (
+                    <p className="cx-res-hint">
+                      {firstClient && LAUNCH_DISCOUNT.activo && (lang === 'es' ? `El +${urgencyPct} % se calcula sobre el precio de lista, antes del descuento. ` : `The +${urgencyPct}% is worked out on the list price, before the discount. `)}
+                      {bundlePct(numServicios, 0) > 0 && (lang === 'es' ? `Con urgencia no se aplica el −${bundlePct(numServicios, 0)} % por agrupar servicios.` : `Rush work does not get the −${bundlePct(numServicios, 0)}% bundle discount.`)}
+                    </p>
+                  )}
                   {/* P1-6: el interruptor se conserva pero oculto (SHOW_LAUNCH_TOGGLE); la oferta se explica junto al precio */}
                   {SHOW_LAUNCH_TOGGLE && (
                   <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 16, cursor: 'pointer' }}>
@@ -1303,7 +1370,7 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
                 <summary>{lang === 'es' ? 'Quién hay detrás' : 'Who is behind this'}</summary>
                 <div className="cx-fold-body">
                   {/* ciclo 11: prototipo en vivo — la demo real del trabajo */}
-                  <a href={BRAND.prototypeUrl} target="_blank" rel="noopener noreferrer" className="cx-prototype-link cx-res-link"
+                  <a href={lang === 'en' ? `${BRAND.prototypeUrl}en/` : BRAND.prototypeUrl} target="_blank" rel="noopener noreferrer" className="cx-prototype-link cx-res-link"
                     style={{ color: 'var(--cx-accent)', gap: 6 }}>
                     {lang === 'es' ? '¿Dudas del trabajo? Ve el prototipo: TwinSight X500' : EN.prototypeAside}
                     <ExternalIcon size={13} />
@@ -1346,7 +1413,7 @@ export function CotizadorRedesign({ lang: routeLang }: { lang?: Lang } = {}) {
             </div>
           </section>
         )}
-      </div>
+      </main>
     </div>
   );
 }

@@ -23,7 +23,8 @@ const usable = (href: unknown): href is string => typeof href === 'string' && /^
 export function trustLinks(lang: Lang = 'es'): Item[] {
   const en = lang === 'en';
   const all: Item[] = [
-    { key: 'prototype', label: 'TwinSight X500', href: BRAND.prototypeUrl },   // primero: es el proyecto principal
+    { key: 'portfolio', label: en ? 'Portfolio' : 'Portafolio', href: en ? 'https://alexwoodcock.me/en/' : 'https://alexwoodcock.me/' },
+    { key: 'prototype', label: 'TwinSight X500', href: en ? `${BRAND.prototypeUrl}en/` : BRAND.prototypeUrl },   // primero: es el proyecto principal
     { key: 'github', label: 'GitHub', href: BRAND.links.github },
     { key: 'linkedin', label: 'LinkedIn', href: links.linkedIn },
     { key: 'artstation', label: 'ArtStation', href: BRAND.links.artstation },

@@ -53,7 +53,7 @@ export function TwinSightFeature({ lang = 'es' }: { lang?: Lang }) {
         <h2 id="pf-ts-h">{TWINSIGHT.title}</h2>
         <p className="pf-lead">{tx(TWINSIGHT.lead, lang)}</p>
         <div className="pf-ctas">
-          <a className="pf-btn pri" href={TWINSIGHT_LINKS.landing} target="_blank" rel="noopener">{en ? 'Open TwinSight' : 'Abrir TwinSight'} <span aria-hidden="true">↗</span><span className="pf-sr">{ext}</span></a>
+          <a className="pf-btn pri" href={en ? `${TWINSIGHT_LINKS.landing}en/` : TWINSIGHT_LINKS.landing} target="_blank" rel="noopener">{en ? 'Open TwinSight' : 'Abrir TwinSight'} <span aria-hidden="true">↗</span><span className="pf-sr">{ext}</span></a>
           <button type="button" className="pf-btn pf-try" aria-pressed={live} onClick={() => setLive((v) => !v)}>{live ? (en ? 'Back to the clips' : 'Volver a los clips') : (en ? 'Try it here' : 'Probarlo aquí')}</button>
         </div>
       </div>

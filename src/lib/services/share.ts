@@ -8,6 +8,7 @@ const LS_KEY = 'agserv-quote-v1';
 
 type UrgencyId = 'none' | '72h' | '24h';
 
+export interface ShareExtra { serviceId: string; vals: Record<string, number | string | boolean>; labelEs: string; notaEs?: string }
 export interface ShareState {
   serviceId: string;
   vals: Record<string, number | string | boolean>;
@@ -15,6 +16,8 @@ export interface ShareState {
   firstClient: boolean;
   urgency: UrgencyId;
   quantity: number;
+  /** Servicios añadidos por el asistente (opcional). */
+  extras?: ShareExtra[];
 }
 
 // ── base64 unicode-safe (browser + node) ──
@@ -38,6 +41,8 @@ export function encodeShare(s: ShareState): string {
   p.set('urg', s.urgency);
   p.set('qty', String(Math.max(1, Math.floor(s.quantity))));
   p.set('v', b64uEncode(JSON.stringify(s.vals)));
+  // 2026-12-25: los servicios añadidos viajan también (antes el destinatario veía un total menor). Sin añadidos, el enlace no cambia.
+  if (s.extras?.length) p.set('x', b64uEncode(JSON.stringify(s.extras.map((e) => ({ s: e.serviceId, v: e.vals, l: e.labelEs, n: e.notaEs })))));
   return p.toString();
 }
 
@@ -63,6 +68,17 @@ export function sanitizeShareVals(input: unknown): Record<string, number | strin
   return out;
 }
 
+/** Servicios añadidos del enlace: mismo trato hostil que `vals` (ids con forma válida, máximo 6, textos cortos). */
+export function sanitizeShareExtras(input: unknown): ShareExtra[] {
+  if (!Array.isArray(input)) return [];
+  const text = (t: unknown) => (typeof t === 'string' && t.length <= SHARE_LIMITS.maxStr ? t.replace(/[\u0000-\u001F\u007F]/g, '') : undefined);
+  return input.slice(0, 6).flatMap((raw) => {
+    const e = raw as { s?: unknown; v?: unknown; l?: unknown; n?: unknown } | null;
+    if (!e || typeof e.s !== 'string' || !/^[A-Za-z0-9_-]{1,24}$/.test(e.s)) return [];
+    return [{ serviceId: e.s, vals: sanitizeShareVals(e.v), labelEs: text(e.l) ?? '', notaEs: text(e.n) }];
+  });
+}
+
 export function decodeShare(search: string): ShareState | null {
   try {
     const raw = search.startsWith('?') ? search.slice(1) : search;
@@ -72,7 +88,9 @@ export function decodeShare(search: string): ShareState | null {
     if (!svc || !/^[A-Za-z0-9_-]{1,24}$/.test(svc)) return null;
     const urgRaw = p.get('urg') ?? 'none';
     const curRaw = p.get('cur') ?? 'USD';
+    const extras = p.get('x') ? sanitizeShareExtras(JSON.parse(b64uDecode(p.get('x')!))) : [];
     return {
+      ...(extras.length ? { extras } : {}),
       serviceId: svc,
       currency: curRaw === 'COP' ? 'COP' : 'USD',
       firstClient: p.get('fc') !== '0',

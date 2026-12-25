@@ -36,14 +36,14 @@ const N = SERVICES.length;
 
 export const META: Record<SeoLang, { title: string; description: string; ogAlt: string; ogLocale: string; ogLocaleAlt: string }> = {
   es: {
-    title: 'Alex Woodcock — Portafolio 3D web y cotizador en línea',
-    description: 'Portafolio de Alex Woodcock: TwinSight X500, gemelo digital de un dron en el navegador, y más trabajo 3D. Cotiza tu proyecto 3D web o render al instante.',
+    title: 'Cotizador 3D en línea: precio y plazo al momento | Alex Woodcock',
+    description: 'Calcula cuánto cuesta y cuánto tarda tu proyecto de web 3D, render, video o IA. Rango orientativo al momento, sin registro.',
     ogAlt: 'Alex Woodcock — Portafolio 3D y cotizador en tiempo real',
     ogLocale: 'es_CO', ogLocaleAlt: 'en_US',
   },
   en: {
-    title: 'Alex Woodcock — 3D Web Portfolio & Project Cost Estimator',
-    description: 'Alex Woodcock’s portfolio: TwinSight X500, a drone digital twin in your browser, and more 3D work. Get an instant cost range for your 3D web or render project.',
+    title: 'Online 3D Cost Estimator: Price and Timeline | Alex Woodcock',
+    description: 'See what your 3D web, rendering, video or AI project costs and how long it takes. An instant indicative range, no sign-up.',
     ogAlt: 'Alex Woodcock — 3D portfolio and real-time estimator',
     ogLocale: 'en_US', ogLocaleAlt: 'es_CO',
   },

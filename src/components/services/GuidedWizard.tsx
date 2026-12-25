@@ -4,7 +4,7 @@
  * Preview 3D interactiva que cambia con los sliders + i18n ES/EN (ciclo 2.1).
  */
 
-import { useState, useMemo, useEffect, useRef, lazy, Suspense, Component } from 'react';
+import { useState, useMemo, useEffect, useId, useRef, lazy, Suspense, Component } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction, ReactNode } from 'react';
 import { ROOT_OPTIONS, WEB3D_LEVEL2, WEB3D_BRANCHES, sliderDefault } from '../../data/services/decisionTree';
 import type { TreeQuestion, TreeBranch, TreeOption } from '../../data/services/decisionTree';
@@ -14,6 +14,7 @@ import { Diagram, MediaVisual } from './OptionVisuals';
 import { ShowcaseStrip } from './ShowcaseStrip';
 import { TwinSightFeature } from './TwinSightFeature';
 import { AboutSection } from './AboutSection';
+import { pushStep } from './stepNav';
 import { GoalPlates } from './GoalPlates';
 import { IntroHero } from './hero/IntroHero';
 import { TrustFooter } from './TrustFooter';
@@ -103,6 +104,9 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
   const [subChoice, setSubChoice] = useState<string>(initOk && initHist.level === 3 ? initHist.subChoice ?? '' : '');
   const [answers, setAnswers] = useState<Answers>(initOk && initHist.level === 3 ? initHist.answers ?? {} : {});
   const [showAdvanced, setShowAdvanced] = useState(false);
+  /** Rama a la que pertenecen las respuestas: «← Atrás» y volver a la misma rama las conserva; al cambiar de rama se vacían. */
+  const answersOf = useRef(initOk && initHist.level === 3 ? `${initHist.rootChoice ?? 'web-3d'}/${initHist.subChoice ?? ''}` : '');
+  const enter = (sub: string) => { const k = `${rootChoice}/${sub}`; if (answersOf.current !== k) setAnswers({}); answersOf.current = k; setSubChoice(sub); setLevel(3); };
   const en = lang === 'en';
   const W = EN.wizard;
 
@@ -117,9 +121,9 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
       : { cx: 'cotizador', level: 3, rootChoice, subChoice, answers };
     const cur = window.history.state;
     if (cur && cur.cx === 'cotizador' && cur.level === state.level && !cur.config) {
-      window.history.replaceState(state, '');
+      window.history.replaceState(cur.cxLayer ? { ...state, cxLayer: 1 } : state, '');
     } else {
-      window.history.pushState(state, '');
+      pushStep(state);
     }
   }, [level, rootChoice, subChoice, answers]);
   /** Ciclo 17 — visor del precio: plan en vivo en cada cambio de respuesta
@@ -138,7 +142,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
         if (st.level === 2) {
           setLevel(2); setRootChoice(st.rootChoice ?? 'web-3d'); setSubChoice('');
         } else if (st.level === 3) {
-          setLevel(3); setRootChoice(st.rootChoice ?? 'web-3d'); setSubChoice(st.subChoice ?? ''); setAnswers(st.answers ?? {});
+          setLevel(3); setRootChoice(st.rootChoice ?? 'web-3d'); setSubChoice(st.subChoice ?? ''); setAnswers(st.answers ?? {}); answersOf.current = `${st.rootChoice ?? 'web-3d'}/${st.subChoice ?? ''}`;
         } else if (st.config !== undefined) {
           // config lo maneja el padre
         } else {
@@ -180,7 +184,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
     const onOpen = (e: Event) => {
       const t = (e as CustomEvent).detail as { kind: string; rootChoice?: string; subChoice?: string; answers?: Answers };
       if (t?.kind !== 'wizard' || !t.rootChoice) return;
-      setRootChoice(t.rootChoice); setSubChoice(t.subChoice ?? ''); setAnswers(t.answers ?? {});
+      setRootChoice(t.rootChoice); setSubChoice(t.subChoice ?? ''); setAnswers(t.answers ?? {}); answersOf.current = `${t.rootChoice}/${t.subChoice ?? ''}`;
       setLevel(t.subChoice ? 3 : 2);
       if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -191,7 +195,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
   // #1: home → reset total del wizard (aunque esté montado en nivel 3)
   useEffect(() => {
     if (homeSignal > 0) {
-      setLevel(1); setRootChoice(''); setSubChoice(''); setAnswers({}); setShowAdvanced(false);
+      setLevel(1); setRootChoice(''); setSubChoice(''); setAnswers({}); setShowAdvanced(false); answersOf.current = '';
     }
   }, [homeSignal]);
 
@@ -255,7 +259,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
           </p>
           {/* ciclo 37: láminas técnicas (esencial → complejo) en vez de cajas con icono */}
           <GoalPlates lang={en ? 'en' : 'es'} options={ROOT_OPTIONS.filter(o => o.id !== 'no-se').map(o => ({ id: o.id, ...optText('__root', o) }))}
-            onPick={(id) => { setRootChoice(id); setAnswers({}); setLevel(2); }} />
+            onPick={(id) => { setRootChoice(id); setLevel(2); }} />
           <div style={{ textAlign: 'center', marginTop: 32 }}>
             <button onClick={() => setRootChoice('no-se')} className="cx-softbtn"
               style={{ fontFamily: 'inherit', fontWeight: 500, fontSize: 15, color: 'var(--cx-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 20px', minHeight: 44 }}>
@@ -266,7 +270,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
               <summary>{en ? 'More information' : 'Más información'}</summary>
               <p>{en ? '3D · Web · AI — quote in 1 minute' : '3D · Web · IA — cotiza en 1 minuto'}</p>
               {/* ciclo 11: prototipo en vivo — la demo real del trabajo (Twinsight X500) */}
-              <a href={BRAND.prototypeUrl} target="_blank" rel="noopener noreferrer" className="cx-prototype-link cx-protolink">
+              <a href={en ? `${BRAND.prototypeUrl}en/` : BRAND.prototypeUrl} target="_blank" rel="noopener noreferrer" className="cx-prototype-link cx-protolink">
                 {en ? W.prototypeLink : 'Mira un prototipo en vivo: TwinSight X500'}
                 <ExternalIcon size={13} />
               </a>
@@ -318,6 +322,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
             style={{ fontFamily: 'inherit', fontWeight: 500, fontSize: 14, color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: 20 }}>
             {en ? W.back : '← Atrás'}
           </button>
+          <p className="cx-stepno">{en ? 'Step 1 of 3 · Service' : 'Paso 1 de 3 · Servicio'}</p>
           <h2 data-step-title tabIndex={-1} className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 12px' }}>
             {en ? SERVICE_ROOTS_EN[rootChoice]?.title ?? SERVICE_ROOTS[rootChoice].title : SERVICE_ROOTS[rootChoice].title}
           </h2>
@@ -325,7 +330,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
           <div className="cx-plategrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 24 }}>
             {SERVICE_ROOTS[rootChoice].options.map((o, i) => (
               <button key={o.id}
-                onClick={() => { setSubChoice(o.id); setAnswers({}); setLevel(3); }}
+                onClick={() => enter(o.id)}
                 className={`cx-option ds-anim ds-anim-${(i % 3) + 1}`}
                 style={{
                   display: 'flex', flexDirection: 'column', gap: 6, padding: '22px 20px',
@@ -373,6 +378,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
         <div data-step className="cx-step">
           <button onClick={goBack} className="cx-back"
             style={{ fontFamily: 'inherit', fontWeight: 600, fontSize: 14, color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: 20 }}>{en ? W.back : '← Atrás'}</button>
+          <p className="cx-stepno">{en ? 'Step 1 of 3 · Service' : 'Paso 1 de 3 · Servicio'}</p>
           <h2 data-step-title tabIndex={-1} className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 12px' }}>
             {en ? W.l2Title : '¿Qué tipo de web con 3D?'}
           </h2>
@@ -382,7 +388,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
               const t = optText('__level2', o);
               return (
                 <button key={o.id}
-                  onClick={() => { setSubChoice(o.id); setAnswers({}); setLevel(3); }} // ciclo 25: sin arrastrar respuestas de otra rama
+                  onClick={() => enter(o.id)} // ciclo 25: sin arrastrar respuestas de otra rama
                   className={`cx-option ds-anim ds-anim-${(i % 3) + 1}`}
                   style={{
                     display: 'flex', flexDirection: 'column', gap: 6, padding: '22px 20px',
@@ -407,6 +413,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
         <div data-step className="cx-step">
           <button onClick={goBack} className="cx-back"
             style={{ fontFamily: 'inherit', fontWeight: 600, fontSize: 14, color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: 20 }}>{en ? W.back : '← Atrás'}</button>
+          <p className="cx-stepno">{en ? 'Step 2 of 3 · Your answers' : 'Paso 2 de 3 · Tus respuestas'}</p>
           <h2 data-step-title tabIndex={-1} className="cx-lt-title" style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 12px' }}>
             {en ? branchEn(branch.id)?.title ?? branch.title : branch.title}
           </h2>
@@ -444,7 +451,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
             onClick={() => {
               const plan = planFromTreeAnswers(rootChoice, subChoice, answers);
               if (typeof window !== 'undefined') {
-                window.history.pushState({ cx: 'cotizador', config: plan.picks[0]?.serviceId, draft: { rootChoice, subChoice, answers }, plan }, '');
+                pushStep({ cx: 'cotizador', config: plan.picks[0]?.serviceId, draft: { rootChoice, subChoice, answers }, plan });
               }
               onComplete?.(plan, answers);
             }}
@@ -586,6 +593,7 @@ function tipFor(q: TreeQuestion, en: boolean): string {
 function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }: {
   q: TreeQuestion; answers: Answers; onAnswer: (id: string, val: string | number | boolean) => void; lang: Lang; branchId: string; compact?: boolean;
 }) {
+  const titleId = useId();
   const [hoverOpt, setHoverOpt] = useState<string | null>(null); // ciclo 26: preview de la opción señalada
   const current = answers[q.id];
   const en = lang === 'en';
@@ -599,7 +607,7 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
       border: '1px solid var(--cx-border)', borderRadius: 20, padding: 24,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12 }}>
-        <div style={{ fontSize: 18, lineHeight: 1.35, fontWeight: 600, color: 'var(--cx-text)', flex: 1 }}>{qEn?.question ?? q.question}</div>
+        <div id={titleId} style={{ fontSize: 18, lineHeight: 1.35, fontWeight: 600, color: 'var(--cx-text)', flex: 1 }}>{qEn?.question ?? q.question}</div>
         <InfoTip text={tipFor(q, en) + ((qEn?.help ?? q.help) ? ` ${qEn?.help ?? q.help}` : '')} />
       </div>
       {(qEn?.help ?? q.help) && <div style={{ fontSize: 15, color: 'var(--cx-muted)', marginBottom: 20, lineHeight: 1.5 }}>{qEn?.help ?? q.help}</div>}
@@ -704,14 +712,14 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
       {/* TOGGLE (avanzado) */}
       {q.type === 'toggle' && (
         <div
-          role="switch"
+          role="switch" className="cx-switch" aria-labelledby={titleId}
           aria-checked={Boolean(current)}
           tabIndex={0}
           onClick={() => onAnswer(q.id, !current)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAnswer(q.id, !current); } }}
           style={{
             width: 48, height: 28, borderRadius: 14, cursor: 'pointer', position: 'relative',
-            background: current ? '#30d158' : 'var(--cx-soft)', transition: 'background 0.25s',
+            background: current ? 'var(--cx-accent)' : 'var(--cx-soft)', transition: 'background 0.25s',
           }}>
           <div style={{
             position: 'absolute', top: 2, left: current ? 22 : 2, width: 24, height: 24,

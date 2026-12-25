@@ -152,9 +152,9 @@ export function GoalPlates({ options, onPick }: { options: PlateOption[]; onPick
     };
     const fillLoop = () => {
       fillRaf = 0;
-      const ready = arrivedAt > 0 && performance.now() - arrivedAt > 450;
+      const ready = arrivedAt > 0 && performance.now() - arrivedAt > 60;
       const target = hovered || ready ? 1 : 0;
-      fill += (target - fill) * 0.075 + Math.sign(target - fill) * 0.004; fill = Math.max(0, Math.min(1, fill));
+      fill += (target - fill) * 0.16 + Math.sign(target - fill) * 0.012; fill = Math.max(0, Math.min(1, fill));
       paintFill();
       if (Math.abs(target - fill) > 0.001 || (arrivedAt > 0 && !ready)) fillRaf = requestAnimationFrame(fillLoop); else { fill = target; paintFill(); }
     };
@@ -184,7 +184,7 @@ export function GoalPlates({ options, onPick }: { options: PlateOption[]; onPick
         e.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${(0.28 + 0.72 * k).toFixed(3)}) rotate(${((1 - k) * (i % 2 ? 9 : -9)).toFixed(2)}deg)`;
         e.style.opacity = Math.min(1, k * 1.5).toFixed(3);
       });
-      const arrived = [...header, ...firstRow].every((e) => !e.classList.contains('cx-mono'));
+      const arrived = reduce || !title?.classList.contains('cx-mono') || (base.get(title)?.y ?? 1e9) - sy < vh * 0.6;   // 2026-12-25: basta con que el título esté a la vista
       if (arrived && arrivedAt < 0) { arrivedAt = performance.now(); kickFill(); }
       if (!arrived && arrivedAt > 0) { arrivedAt = -1; kickFill(); }
       plates.forEach((p, i) => {

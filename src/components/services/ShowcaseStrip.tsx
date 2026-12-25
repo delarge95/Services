@@ -7,6 +7,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { WORKS, tx } from '../../data/services/portfolio';
 import type { WorkItem } from '../../data/services/portfolio';
+import { useBackClose } from './stepNav';
 import './portfolio.css';
 
 const ModelViewer = lazy(() => import('./ModelViewer'));   // three.js solo llega al abrir una ficha con modelo
@@ -18,6 +19,7 @@ function WorkDialog({ w, lang, onClose }: { w: WorkItem; lang: Lang; onClose: ()
   const en = lang === 'en';
   const ref = useRef<HTMLDialogElement>(null);
   const [k, setK] = useState(0);
+  useBackClose(true, () => ref.current?.close());   // Atrás cierra la ficha
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); return () => { d?.close(); }; }, []);
   const d = w.detail!;
   const img = d.images[k];

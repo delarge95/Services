@@ -26,6 +26,35 @@ export function stepScrollTarget(i: StepScrollInput): number | null {
   return i.toGoals ? Math.max(0, Math.round(i.stepTop)) : 0;
 }
 
+/**
+ * Atrás cierra la capa abierta (ficha o chat en móvil) en vez de abandonar la página. Al abrir se apila una entrada con `cxLayer`;
+ * al cerrar por otra vía se retira. Si mientras tanto se avanzó de paso, `pushStep` ya reutilizó esa entrada.
+ */
+export function useBackClose(open: boolean, close: () => void) {
+  const fn = useRef(close); fn.current = close;
+  useEffect(() => {
+    if (!open) return;
+    window.history.pushState({ ...(window.history.state ?? {}), cxLayer: 1 }, '');
+    let popped = false;
+    const onPop = (e: PopStateEvent) => { popped = true; e.stopImmediatePropagation(); fn.current(); };
+    window.addEventListener('popstate', onPop, true);
+    return () => {
+      window.removeEventListener('popstate', onPop, true);
+      if (popped) return;
+      setTimeout(() => {
+        if (!window.history.state?.cxLayer) return;
+        window.addEventListener('popstate', (e) => e.stopImmediatePropagation(), { capture: true, once: true });
+        window.history.back();
+      }, 60);
+    };
+  }, [open]);
+}
+
+/** `pushState` de un paso nuevo; si encima hay una capa abierta, ocupa su lugar. */
+export function pushStep(state: unknown) {
+  if (window.history.state?.cxLayer) window.history.replaceState(state, ''); else window.history.pushState(state, '');
+}
+
 export function useStepNav(key: string, isGoals: boolean) {
   const prev = useRef(key);
   const st = useRef({ touched: false, popAt: -1e9, skipUntil: 0, homeAt: -1e9 });

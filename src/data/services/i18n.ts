@@ -320,7 +320,7 @@ export const VARS_EN: Record<string, Record<string, { question: string; unit?: s
   },
   'WEB-04': {
     numVariantes: { question: 'How many configuration variants or rules?', unit: 'variants' },
-    numSKUs: { question: 'How many distinct products will it serve?', unit: 'SKUs', help: 'Each product gets its own 3D model inside the same app. If there is only one, leave it at 1.' },
+    numSKUs: { question: 'How many distinct products will it serve?', unit: 'products', help: 'Each product gets its own 3D model inside the same app. If there is only one, leave it at 1.' },
     fuenteDatos: { question: 'Where does the data come from?', opciones: { 'Estáticos (JSON local)': 'Local JSON file', 'CMS': 'CMS', 'API externa': 'External API' } },
     auth: { question: 'Does it need login/authentication?' },
   },
@@ -343,7 +343,7 @@ export const VARS_EN: Record<string, Record<string, { question: string; unit?: s
   },
   'RTA-01': {
     polyCount: { question: 'What polygon budget does it need?', unit: 'tris' },
-    tipoSuperficie: { question: 'What is the product surface like?', unit: 'surface' },
+    tipoSuperficie: { question: 'What is the product surface like?', unit: '' },
     numPiezas: { question: 'How many parts does the model have?', unit: 'parts' },
     fuente: { question: 'Where does the model come from?', opciones: { 'Ya tengo el modelo 3D': 'I already have the 3D model', 'Desde CAD (requiere conversión)': 'From CAD (needs conversion)', 'Desde fotos (requiere modelado)': 'From photos (needs modeling)' } },
     numTexturas: { question: 'How many PBR texture sets?', unit: 'sets' },
@@ -362,12 +362,12 @@ export const CATALOG_EN: Record<string, { name: string; unit: string; desc: stri
   'WEB-02': { name: 'Embedded viewer (Spline/Sketchfab/model-viewer)', unit: 'embed', desc: 'Visualization via an existing platform: cheaper and faster, less control than a custom viewer.', entregables: ['Asset adapted to the platform format', 'Responsive embed configured'] },
   'WEB-03': { name: 'Unity WebGL: build & embedding', unit: 'build', desc: 'Unity project running on the web with good loading and a mobile memory budget.', entregables: ['Compressed WebGL build (Brotli/gzip)', 'Loading template', 'Responsive embed', 'Deployment guide'] },
   'WEB-04': { name: '3D Web App (configurator/tool)', unit: 'web application', desc: 'Web application with real state: configurators, technical tools.', entregables: ['Complete web application', 'Configurable 3D scene', 'Result export/share', 'Documented deploy'] },
-  'WEB-05': { name: 'Scrollytelling with 3D', unit: 'page/experience', desc: 'Scroll-driven narrative where the 3D scene evolves (camera, state, DOM sections).', entregables: ['Implemented page/section', 'Calibrated scroll timeline', 'Static fallback for low-end phones'] },
-  'WEB-06': { name: 'Web minigame', unit: 'game', desc: 'Playable browser game (three.js or Unity WebGL), score, states, touch controls.', entregables: ['Documented mini-GDD', 'Touch controls', 'Start/end screens', 'Optional analytics hook'] },
+  'WEB-05': { name: 'Scrollytelling with 3D', unit: 'page/experience', desc: 'Scroll-driven narrative where the 3D scene evolves (camera, state, page sections).', entregables: ['Implemented page/section', 'Calibrated scroll timeline', 'Static fallback for low-end phones'] },
+  'WEB-06': { name: 'Web minigame', unit: 'game', desc: 'Playable browser game (three.js or Unity WebGL), score, states, touch controls.', entregables: ['Short design document', 'Touch controls', 'Start/end screens', 'Optional analytics hook'] },
   'WEB-07': { name: 'Interactive 3D catalog', unit: 'catalog/project', desc: 'Navigable product catalog with a shared 3D viewer, filters and JSON/CMS-lite sheets.', entregables: ['Navigable catalog', 'Shared 3D viewer', 'Filters and sheets', 'JSON/CMS-lite data management'] },
   'WEB-08': { name: 'Interactive web presentation', unit: 'presentation', desc: 'Navigable presentation (a living alternative to PPT/PDF) with embedded 3D and non-linear navigation.', entregables: ['Navigable presentation with embedded 3D', 'Media and non-linear navigation'] },
   'RTA-01': { name: 'Static realtime 3D asset', unit: 'optimized asset', desc: '3D model optimized for WebGL/games.', entregables: ['GLB/GLTF with Draco/KTX2', 'PBR textures', 'LODs', 'Performance report'] },
-  'RTA-04': { name: 'Interactive animated model', unit: 'animated asset + control', desc: 'User-controlled animation: play/pause, clip selection, per-part triggers. Includes base asset.', entregables: ['Everything in RTA-03', 'Integrated control module (UI + state)'] },
+  'RTA-04': { name: 'Interactive animated model', unit: 'animated asset + control', desc: 'User-controlled animation: play/pause, clip selection, per-part triggers. Includes base asset.', entregables: ['Everything in the animated model', 'Integrated control module (UI + state)'] },
   'RTA-05': { name: 'Stylized shaders', unit: 'shader / set', desc: 'Custom materials (toon, hologram, dissolve, fresnel) on existing assets, with mobile fallback.', entregables: ['Shader(s) on existing asset', 'Mobile fallback', 'Integration + performance tuning'] },
   'CAD-01': { name: 'CAD to WebGL-ready (flagship service)', unit: 'CAD assembly', desc: 'Conversion of CAD assemblies into optimized web assets with per-part metadata.', entregables: ['Optimized GLB with per-part metadata', 'LODs + compression', 'Technical PBR textures', 'Viewer QA + perf report'] },
 };

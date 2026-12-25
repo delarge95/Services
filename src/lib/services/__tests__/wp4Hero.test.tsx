@@ -51,8 +51,8 @@ describe('WP4 — portada visible sin JS (P1-3)', () => {
     expect(src).toMatch(/e\.key === 'Escape'\) skipRef\.current\(\)/);
     expect(src).toContain('skipRef.current = ff;');
     expect(src).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
-    // la guion aprobado no se acorta: duración base y factor 1,3 intactos
-    expect(src).toContain('const K = short && !Number.isFinite(freezeAt) ? 0.7 : 1.3;');
+    // 2026-12-25: auditoría aceptada por el usuario — el guion completo se conserva, pero corre rápido (ritmo anterior con ?intro=larga)
+    expect(src).toContain('const K = slow ? 1.3 : short ? 0.35 : 0.42;');
     expect(src).toContain('w0: 5.6, w: 1.7');
   });
 });

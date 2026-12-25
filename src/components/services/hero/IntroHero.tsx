@@ -55,14 +55,14 @@ const loadEngineDeps = () => (depsPromise ??= Promise.all([
 }).catch((e) => { depsPromise = null; throw e; }));
 
 /** Espera máxima (ms desde que se abre la página) antes de mostrar el hero sin intro. */
-const LOAD_CAP = 5000;
+const LOAD_CAP = 2500;   // 2026-12-25 (auditoría C03/U-05): antes 5000
 /** ciclo 47: si el modelo YA se descargó y solo falta prepararlo, se espera hasta aquí: antes la intro casi nunca se veía en la primera visita. */
-const LOAD_CAP_READY = 9000;
+const LOAD_CAP_READY = 3000;   // antes 9000
 const T = {
   es: { kicker: 'Alex Woodcock — 3D · Web · IA', l1: 'De lo complejo', l2a: 'a lo ', l2b: 'esencial', sub: 'Modelos, webs y experiencias 3D que se entienden a la primera. Mira mi trabajo o cotiza tu proyecto en un minuto.', ts: 'Abrir TwinSight', tsNew: ' (se abre en una pestaña nueva)',
-    quote: 'Cotizar mi proyecto', work: 'Ver todo mi trabajo', skip: 'Saltar intro', real: 'Complejo', ess: 'Esencial', scroll: 'Desliza', hintOff: 'Clic para desarmar', hintOn: 'Clic para armar', playOff: 'Arrastra para girar · clic para desarmar', playOn: 'Arrastra para girar · clic para armar' },
+    quote: 'Cotizar mi proyecto', work: 'Ver todo mi trabajo', skip: 'Saltar intro', pause: 'Pausar animación', play: 'Reanudar animación', real: 'Complejo', ess: 'Esencial', scroll: 'Desliza', hintOff: 'Clic para desarmar', hintOn: 'Clic para armar', playOff: 'Arrastra para girar · clic para desarmar', playOn: 'Arrastra para girar · clic para armar' },
   en: { kicker: 'Alex Woodcock — 3D · Web · AI', l1: 'From complex', l2a: 'to ', l2b: 'essential', sub: '3D models, websites and experiences people understand at first glance. See my work or quote your project in a minute.', ts: 'Open TwinSight', tsNew: ' (opens in a new tab)',
-    quote: 'Quote my project', work: 'See all my work', skip: 'Skip intro', real: 'Complex', ess: 'Essential', scroll: 'Scroll', hintOff: 'Click to take apart', hintOn: 'Click to assemble', playOff: 'Drag to rotate · click to take apart', playOn: 'Drag to rotate · click to assemble' },
+    quote: 'Quote my project', work: 'See all my work', skip: 'Skip intro', pause: 'Pause animation', play: 'Resume animation', real: 'Complex', ess: 'Essential', scroll: 'Scroll', hintOff: 'Click to take apart', hintOn: 'Click to assemble', playOff: 'Drag to rotate · click to take apart', playOn: 'Drag to rotate · click to assemble' },
 };
 
 /* ciclo 49 — RECORRIDO CONTINUO. La portada queda fija mientras se baja; unidades: pantallas de scroll. Los tramos se solapan a
@@ -81,9 +81,9 @@ export const ST = {
 /** Frases que acompañan al movimiento: [entra desde, entera en, sale desde, fuera en]. */
 export const LINES_AT = [[0.45, 0.95, 1.35, 1.6], [1.65, 2.1, 2.5, 2.75], [2.8, 3.15, 3.55, 3.8], [3.9, 4.4, 5.05, 5.35], [5.6, 6, 9, 9.2]] as const;
 export const STAGES = {
-  es: { lines: ['Por dentro, todo producto es complejo.', 'Separo las piezas para entenderlas.', 'Quito lo que sobra.', 'Y lo armo para que se entienda a la primera.', 'Queda lo esencial.'],
+  es: { lines: ['Un producto es complejo por dentro.', 'Separo sus piezas.', 'Quito lo que sobra.', 'Y lo vuelvo a armar para que se entienda a la primera.', 'Queda lo esencial.'],
     apart: 'Desarmar', join: 'Armar', tip: 'Arrastra para girarlo', skip: 'Ir a cotizar' },
-  en: { lines: ['Every product is complex inside.', 'I take it apart to understand it.', 'I remove what isn’t needed.', 'Then I put it back so anyone gets it at first glance.', 'What’s left is the essential.'],
+  en: { lines: ['A product is complex inside.', 'I take it apart.', 'I remove what isn’t needed.', 'Then I rebuild it so people get it at first glance.', 'Only the essentials stay.'],
     apart: 'Take apart', join: 'Put together', tip: 'Drag to rotate it', skip: 'Go to the quote' },
 } as const;
 /** Recorrido por etapas salvo movimiento reducido o `?hero=despiece` (portada anterior, conservada). */
@@ -289,6 +289,9 @@ function lineGeo(pos: number[], offs: number[], dist: number[], order?: Uint32Ar
 
 export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
   const L = T[lang], G = STAGES[lang];
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  useEffect(() => { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { pausedRef.current = true; setPaused(true); } }, []);   // quieto de entrada con movimiento reducido
   const [mounted, setMounted] = useState(false);
   const [stage, setStage] = useState<'intro' | 'hero'>('intro');
   const layerRef = useRef<HTMLDivElement>(null);
@@ -382,7 +385,9 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
     try { short = sessionStorage.getItem('cx-intro') === '1'; } catch { /* sin almacenamiento */ }
     // depuración de timing: ?introAt=2.4 congela la intro en ese instante del guion (revisión fotograma a fotograma)
     let freezeAt = NaN; try { freezeAt = Number(new URLSearchParams(location.search).get('introAt') ?? 'NaN'); } catch { /* */ }
-    const K = short && !Number.isFinite(freezeAt) ? 0.7 : 1.3;   // ciclo 37: un 30 % más lenta que el guion base (misma aceleración)
+    // 2026-12-25 (auditoría aprobada): el guion completo se conserva, pero corre en ≈3 s y el titular se lee a los ≈2 s. `?intro=larga` = ritmo anterior.
+    const slow = Number.isFinite(freezeAt) || /[?&]intro=larga(&|$)/.test(location.search);
+    const K = slow ? 1.3 : short ? 0.35 : 0.42;   // ciclo 37: un 30 % más lenta que el guion base (misma aceleración)
     if (wantIntro) {
       html.dataset.cxIntro = 'on'; try { history.scrollRestoration = 'manual'; } catch { /* */ } window.scrollTo(0, 0);
     } else { delete html.dataset.cxIntro; setStage('hero'); }
@@ -752,7 +757,7 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       if (countRef.current) countRef.current.textContent = String(Math.round(clamp01(shown) * 100)).padStart(3, '0');
       if (wantIntro && failed) { finish(); flipDone = true; curtainRef.current?.classList.add('out'); }
       // ciclo 42: 0D → 1D — primero aparece un punto (tinta del tema) y DE ÉL crece la línea de carga
-      const age = now - t0, SEED = short ? 0.3 : 0.7, GROW = short ? 0.4 : 0.9;
+      const age = now - t0, SEED = slow ? 0.7 : 0.2, GROW = slow ? 0.9 : 0.35;
       const grow = ease((age - SEED) / GROW);
       if (seedRef.current && !done) {
         const sIn = easeOut(age / (SEED * 0.7));
@@ -790,8 +795,8 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
       const rate = done ? 0.05 : t < TL.s0 ? 0.14 * dz : lerp(0.14, 0.05, ease((t - TL.s0) / 1.6));
       // ciclo 49: en el recorrido sigue vivo aunque se deje de bajar (giro lento y paralaje del cursor); en planta se aquieta
       const calm = fly ? 1 - smooth(ST.d0, ST.d0 + 0.5, S) : 1 - fz;
-      if (t >= TL.dz0 && !Number.isFinite(freezeAt)) spin += dt * rate * calm * (fly ? 1 + 0.8 * fA : 1);
-      const fol = Math.min(1, dt * 3) * calm;
+      if (t >= TL.dz0 && !Number.isFinite(freezeAt) && !(done && pausedRef.current)) spin += dt * rate * calm * (fly ? 1 + 0.8 * fA : 1);
+      const fol = done && pausedRef.current ? 0 : Math.min(1, dt * 3) * calm;
       mxS += (mx - mxS) * fol; myS += (my - myS) * fol;
       const flat = done ? (fly ? fD : smooth(0.26, 0.48, qE)) : 0;   // ciclo 42: el 2D llega después del despiece realista   // 2D: piezas de frente y sin perspectiva (giro largo y lento)
       camera.fov = done ? lerp(FOV1, 6, ease(flat)) : lerp(FOV0, FOV1, dz);
@@ -967,7 +972,7 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
         // la línea va BAJO el cursor (acotada al dron); sin cursor (táctil o quieto) deriva despacio
         // ciclo 42: solo sigue al cursor cuando está SOBRE el dron; si no, se mueve sola
         const idle = coarse || px < 0 || !inRect(px, py) || now - lastMove > 6;
-        const tgtX = idle ? lr.x0 + (0.5 + 0.28 * Math.sin((now - heroT) * 0.5)) * lw : Math.max(lr.x0 + lw * 0.03, Math.min(lr.x1 - lw * 0.03, px));
+        const tgtX = pausedRef.current && idle && divX > 0 ? divX : idle ? lr.x0 + (0.5 + 0.28 * Math.sin((now - heroT) * 0.5)) * lw : Math.max(lr.x0 + lw * 0.03, Math.min(lr.x1 - lw * 0.03, px));
         if (divX < 0) divX = tgtX;
         // al terminar la intro la línea está en el borde derecho: vuelve despacio a su sitio (bajo el cursor)
         const endB = smooth(0, 0.9, now - doneAt);
@@ -1112,7 +1117,7 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
           <p className="ih-sub">{L.sub}</p>
           {/* P1-3: enlaces de ancla reales (funcionan sin JS y sin hidratar); con JS se desplazan suavemente como antes */}
           <div className="ih-ctas">
-            <a href={BRAND.prototypeUrl} target="_blank" rel="noopener" ref={ctaRef} className="ih-btn pri">{L.ts} <span aria-hidden="true">↗</span><span className="pf-sr">{L.tsNew}</span></a>
+            <a href={lang === 'en' ? `${BRAND.prototypeUrl}en/` : BRAND.prototypeUrl} target="_blank" rel="noopener" ref={ctaRef} className="ih-btn pri">{L.ts} <span aria-hidden="true">↗</span><span className="pf-sr">{L.tsNew}</span></a>
             <a href="#cx-goals" className="ih-btn" onClick={(e) => { e.preventDefault(); goQuote(); }}>{L.quote} <span aria-hidden="true">↓</span></a>
             <a href="#cx-show-h" className="ih-btn ih-txt" onClick={(e) => { e.preventDefault(); scrollTo('#cx-twinsight'); }}>{L.work}</a>
           </div>
@@ -1129,6 +1134,7 @@ export function IntroHero({ lang = 'es' }: { lang?: Lang }) {
           </div>
         )}
         <div className="ih-cue" aria-hidden="true"><i />{L.scroll}</div>
+        {mounted && hero && <button type="button" className="ih-pause" aria-pressed={paused} onClick={() => { pausedRef.current = !paused; setPaused(!paused); }}><span aria-hidden="true">{paused ? '▶' : '❚❚'}</span>{paused ? L.play : L.pause}</button>}
       </section>
       </div></div>
       {mounted && createPortal(

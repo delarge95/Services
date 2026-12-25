@@ -10,7 +10,7 @@ export const VARS_EN_MORE: Record<string, Record<string, VarEn>> = {
   'RND-01': {
     numImagenes: { question: 'How many images do you need?', unit: 'images' },
     numMateriales: { question: 'How many different materials does the product have?', unit: 'materials' },
-    setDressing: { question: 'Do you need set dressing (props, environment)?' },
+    setDressing: { question: 'Do you need a dressed scene (props, setting)?' },
     modeloAportado: { question: 'Do you already have the 3D model?' },
     resolucion: { question: 'What resolution do you need?', opciones: { 'Web (≤2K)': 'Web (≤2K)', 'Print (4K+)': 'Print (4K+)' } },
     pipelineImagen: {
@@ -162,13 +162,13 @@ export const VARS_EN_MORE: Record<string, Record<string, VarEn>> = {
 export const CATALOG_EN_MORE: Record<string, { name: string; unit: string; desc: string; entregables?: string[] }> = {
   'RND-01': { name: '3D product render (still)', unit: 'image', desc: 'Photoreal images of a product, object or scene for e-commerce, marketing or print.', entregables: ['High-resolution images (PNG/JPG/EXR)', 'Versions in agreed formats', '2 revision rounds'] },
   'RND-02': { name: '3D animation (offline render)', unit: 'clip (XS = 2–3 s loop)', desc: 'Rendered video for social media, web or presentations.', entregables: ['H.264/H.265 master video', '16:9, 1:1 and 9:16 versions', '2 revision rounds'] },
-  'RTA-02': { name: 'Interactive real-time asset (hotspots)', unit: 'asset + interactivity', desc: '3D model with hotspots and part selection.', entregables: ['Everything in RTA-01', 'Hotspots with per-part info', 'Highlight/selection'] },
+  'RTA-02': { name: 'Interactive real-time asset (hotspots)', unit: 'asset + interactivity', desc: '3D model with hotspots and part selection.', entregables: ['Everything in the static asset', 'Hotspots with per-part info', 'Highlight/selection'] },
   'AI-01': { name: 'AI assistant on your website (RAG chat)', unit: 'installed assistant', desc: 'AI chat trained on your own content via RAG.', entregables: ['Embedded chat widget', 'RAG over your content', 'Guardrails/disclaimers', 'Documented test cases'] },
   'CON-01': { name: '3D / web technical consulting', unit: 'session or report', desc: 'Discovery, technical audits and roadmaps.', entregables: ['Discovery report', 'Draft SOW with estimate', 'Presentation to the team'] },
-  'RET-01': { name: 'Monthly retainer', unit: 'hours/month block', desc: 'Recurring availability with an SLA per tier.', entregables: ['Recurring availability', 'Response SLA', '50% of hours roll over'] },
-  'RTA-03': { name: 'Animated model (non-interactive)', unit: 'animated asset (GLB)', desc: 'Real-time asset with autoplay animation (operation/assembly/demo loop). Includes the base asset.', entregables: ['Everything in RTA-01', 'Embedded animation clips', 'Autoplay setup'] },
+  'RET-01': { name: 'Monthly retainer', unit: 'hours/month block', desc: 'Monthly availability, with a response time set by plan.', entregables: ['Recurring availability', 'Guaranteed response time', '50% of hours roll over'] },
+  'RTA-03': { name: 'Animated model (non-interactive)', unit: 'animated asset (GLB)', desc: 'Real-time asset with autoplay animation (operation/assembly/demo loop). Includes the base asset.', entregables: ['Everything in the static asset', 'Embedded animation clips', 'Autoplay setup'] },
   'RTA-06': { name: 'Mechanics on a real-time asset', unit: 'mechanic', desc: 'Advanced interactivity on a real-time-ready asset: exploded view, cutaway, configurator, measurements.', entregables: ['Mechanic implemented on the asset', 'Labels/slider/caps as needed'] },
-  'AI-02': { name: 'Embedded AI in a web product', unit: 'feature/package', desc: 'AI-powered features without a visible chat: semantic search, recommendations, templated generation.', entregables: ['AI features integrated into the web product', 'Lightweight control panel (tier L)'] },
+  'AI-02': { name: 'Embedded AI in a web product', unit: 'feature/package', desc: 'AI-powered features without a visible chat: semantic search, recommendations, templated generation.', entregables: ['AI features integrated into the web product', 'Lightweight control panel (premium level)'] },
   'AI-03': { name: 'Internal automation with LLMs', unit: 'workflow package', desc: 'LLM-assisted workflow for a repetitive manual process, with human review where risk requires it.', entregables: ['Process map + specification', 'Implemented workflow', 'Versioned prompts', 'Tests with real data', 'Handoff training'] },
   'AI-04': { name: 'AI consulting and audit', unit: 'audit/package', desc: 'Assessment of where AI adds real value, with a plan prioritized by impact/effort and risks.', entregables: ['Prioritized opportunities report', 'Actionable quick wins', 'Risk and cost matrix', 'First quick win (Roadmap + Pilot package)'] },
   'VFX-01': { name: '3D model composited into real footage', unit: 'shot', desc: 'A 3D model placed into real footage: tracking, lighting match and final compositing.', entregables: ['Final video/photo per shot', 'Key passes on request'] },
@@ -334,6 +334,15 @@ const PHRASE_ES: Record<string, string> = {
   'Fallback estatico para moviles gama baja': 'Versión estática para móviles de gama baja',
   'Desktop web': 'Web de escritorio',
   'SLA de respuesta': 'Tiempo de respuesta garantizado',
+  'Todo lo de RTA-01': 'Todo lo del modelo estático',
+  'Todo lo de RTA-03': 'Todo lo del modelo animado',
+  'Texturas PBR tecnicos': 'Texturas PBR técnicas',
+  'Assets 3D desde cero en tier L (se cotizan aparte MOD-A/RTA-xx)': 'Modelos 3D desde cero en nivel premium (se cotizan aparte)',
+  'Disponibilidad recurrente con SLA por tier.': 'Disponibilidad cada mes, con tiempo de respuesta según el plan.',
+  'Panel de control ligero (tier L)': 'Panel de control ligero (nivel premium)',
+  'Narrativa controlada por scroll donde la escena 3D evoluciona (camara, estado, secciones DOM).': 'Historia que avanza con el scroll: la escena 3D cambia de cámara y estado a la par de las secciones de la página.',
+  'Diagnostico de donde la IA aporta valor real, con plan priorizado por impacto/esfuerzo y riesgos.': 'Diagnóstico de dónde la IA aporta valor real, con un plan ordenado por impacto, esfuerzo y riesgos.',
+  'Visualizacion via plataforma existente: mas barato y rapido, menos control que visor custom.': 'Visualización con una plataforma existente: más barato y rápido, con menos control que un visor a medida.',
   'Iteracion de look incluida en rondas de revision': 'Ajustes de estilo incluidos en las rondas de revisión',
 };
 const WORD_ES: [RegExp, string][] = ([
@@ -344,6 +353,11 @@ const WORD_ES: [RegExp, string][] = ([
   ['analitica', 'analítica'], ['Catalogo', 'Catálogo'], ['Gestion', 'Gestión'], ['navegacion', 'navegación'], ['Evolucion', 'Evolución'],
   ['Capacitacion', 'Capacitación'], ['Simulacion', 'Simulación'], ['graficas', 'gráficas'], ['Sesion', 'Sesión'], ['Guia', 'Guía'],
   ['Mecanicas', 'Mecánicas'], ['Mecanica', 'Mecánica'], ['mecanica', 'mecánica'], ['geometrica', 'geométrica'], ['numero', 'número'], ['camara', 'cámara'],
+  ['disolucion', 'disolución'], ['Conversion', 'Conversión'], ['conversion', 'conversión'], ['orbita', 'órbita'], ['tecnicas', 'técnicas'], ['rapido', 'rápido'],
+  ['grabacion', 'grabación'], ['iluminacion', 'iluminación'], ['composicion', 'composición'], ['particulas', 'partículas'], ['Particulas', 'Partículas'],
+  ['destruccion', 'destrucción'], ['liquidos', 'líquidos'], ['energia', 'energía'], ['busqueda', 'búsqueda'], ['semantica', 'semántica'], ['generacion', 'generación'],
+  ['Consultoria', 'Consultoría'], ['auditorias', 'auditorías'], ['auditoria', 'auditoría'], ['automatico', 'automático'], ['explicito', 'explícito'],
+  ['Parametros', 'Parámetros'], ['Version', 'Versión'], ['Automatizacion', 'Automatización'], ['aplicacion', 'aplicación'], ['Visualizacion', 'Visualización'],
   ['Simulacion', 'Simulación'], ['segun', 'según'], ['maquina', 'máquina'], ['supervision', 'supervisión'],
 ] as [string, string][]).map(([a, b]) => [new RegExp(String.raw`\b${a}\b`, 'g'), b]);
 export function esDisplay(text: string): string {

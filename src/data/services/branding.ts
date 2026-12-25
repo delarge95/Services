@@ -8,7 +8,7 @@
 export const BRAND = {
   /** Nombre profesional público. */
   name: 'Alex Woodcock',
-  role: 'Real-Time 3D Developer · Unity WebGL · IA aplicada',
+  role: 'Desarrollador 3D web en tiempo real · Three.js y Unity',
   /** Una línea para un visitante B2B que no sabe qué es render ni pipeline. */
   valueProp:
     'Convierto productos y datos industriales en experiencias 3D interactivas: desde renders fotorrealistas hasta configuradores web que tu cliente puede usar sin instalar nada.',
@@ -38,8 +38,8 @@ export const BRAND = {
 export const HOW_IT_WORKS = [
   {
     n: 1,
-    title: 'Cuéntanos qué necesitas',
-    desc: 'Elige tu objetivo y responde 2–4 preguntas. Si no sabes algo, marca “No sé” y usamos el valor recomendado para proyectos como el tuyo.',
+    title: 'Cuéntame qué necesitas',
+    desc: 'Elige tu objetivo y responde 2–4 preguntas. Si no sabes algo, marca “No sé” y uso el valor recomendado para proyectos como el tuyo.',
   },
   {
     n: 2,
@@ -48,9 +48,9 @@ export const HOW_IT_WORKS = [
   },
   {
     n: 3,
-    title: 'Envíalo y lo confirmamos',
+    title: 'Envíalo y lo confirmo',
     // DESPACHO-17 WP2: se retiró «rara vez cambia más de 10%» (sin historial que lo sustente, auditoría P0-3).
-    desc: 'Mandas la cotización por WhatsApp o email. Respondemos con alcance final y fecha; el valor final se confirma por escrito tras revisar tus referencias.',
+    desc: 'Mandas la cotización por WhatsApp o correo. Te respondo con el alcance final y la fecha; el valor final se confirma por escrito después de revisar tus referencias.',
   },
 ] as const;
 

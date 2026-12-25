@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'; // `React` explícito: los tests (vitest) usan el runtime JSX clásico
+import { useBackClose } from '../stepNav';
 import { MessageCircle } from 'lucide-react';
 import { CONTACT_EMAIL } from '../../../lib/services/share';
 import { BRAND } from '../../../data/services/branding';
@@ -50,6 +51,9 @@ export interface CotizadorChatProps extends ChatContext {
  */
 export function CotizadorChat(props: CotizadorChatProps) {
   const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState(false);
+  useEffect(() => { if (open) setPhone(window.innerWidth < 640); }, [open]);
+  useBackClose(open && phone, () => setOpen(false));   // en móvil el chat ocupa la pantalla: Atrás lo cierra
   const [input, setInput] = useState('');
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [typing, setTyping] = useState(false);
@@ -205,7 +209,7 @@ export function CotizadorChat(props: CotizadorChatProps) {
   const chips = last?.role === 'bot' && last.chips?.length ? last.chips.slice(0, 4)
     : props.serviceId
       ? (en ? ['Why this price?', "What's included?", 'How can I make it cheaper?'] : ['¿Por qué este precio?', '¿Qué incluye?', '¿Cómo lo hago más barato?'])
-      : (en ? ['What services do you offer?', '30-second product video', 'What is TwinSight?'] : ['¿Qué servicios hay?', 'Video de producto de 30 segundos', '¿Cuánto cuesta un chatbot?', '¿Qué es TwinSight?']);
+      : (en ? ['What services do you offer?', '30-second product video', 'How much is a chatbot?', 'What is TwinSight?'] : ['¿Qué servicios hay?', 'Video de producto de 30 segundos', '¿Cuánto cuesta un chatbot?', '¿Qué es TwinSight?']);
 
   return (
     <>
