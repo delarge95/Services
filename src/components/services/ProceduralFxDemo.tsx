@@ -118,16 +118,16 @@ export function ProceduralFxDemo({ lang = 'es', height = 380 }: { lang?: Lang; h
         .pfx-ui { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; pointer-events: none; }
         .pfx-ui > * { pointer-events: auto; }
         .pfx-seg { display: flex; border: 1px solid rgba(255,255,255,.18); background: rgba(7,8,10,.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-        .pfx-seg button { font: 500 11px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase; color: rgba(237,238,232,.7);
+        .pfx-seg button { font: 500 12px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase; color: rgba(237,238,232,.7);
           background: none; border: 0; padding: 9px 12px; cursor: pointer; transition: color .25s, background .25s; }
         .pfx-seg button[aria-pressed="true"] { color: #fff; background: rgba(255,122,61,.22); }
         .pfx-seg button:hover { color: #fff; }
-        .pfx-amt { display: flex; align-items: center; gap: 8px; font: 500 10.5px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase; color: rgba(237,238,232,.7);
+        .pfx-amt { display: flex; align-items: center; gap: 8px; font: 500 12px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase; color: rgba(237,238,232,.7);
           padding: 6px 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(7,8,10,.62); }
         .pfx-amt input { width: 110px; accent-color: #ff7a3d; }
         .pfx-sw { width: 16px; height: 16px; padding: 0 !important; margin: 0 4px; border: 1px solid rgba(255,255,255,.3) !important; }
         .pfx-sw[aria-pressed="true"] { outline: 1px solid #fff; outline-offset: 2px; }
-        .pfx-hint { position: absolute; left: 12px; top: 10px; font: 500 10px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .18em; text-transform: uppercase; color: rgba(237,238,232,.55); pointer-events: none; }
+        .pfx-hint { position: absolute; left: 12px; top: 10px; font: 500 12px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .18em; text-transform: uppercase; color: rgba(237,238,232,.55); pointer-events: none; }
         .pfx-fail { display: grid; place-items: center; color: var(--cx-muted); font-size: 13px; }
       `}</style>
       {failed ? <div className="pfx-fail" style={{ height }}>{lang === 'en' ? 'Your browser has WebGL disabled.' : 'Tu navegador tiene WebGL desactivado.'}</div>

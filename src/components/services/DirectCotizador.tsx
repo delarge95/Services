@@ -259,7 +259,7 @@ export function DirectCotizador() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 10, marginBottom: 12 }}>
             {HOW_IT_WORKS.map((s) => (
               <div key={s.n} style={{ display: 'flex', gap: 8 }}>
-                <span style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 11, background: 'var(--cx-accent)', color: 'var(--cx-on-accent)', font: '700 11.5px/22px inherit', textAlign: 'center' }}>{s.n}</span>
+                <span style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 11, background: 'var(--cx-accent)', color: 'var(--cx-on-accent)', font: '700 12px/22px inherit', textAlign: 'center' }}>{s.n}</span>
                 <div>
                   <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--cx-text)' }}>{s.title}</div>
                   <div style={{ fontSize: 11, color: 'var(--cx-muted)', lineHeight: 1.45 }}>{s.desc}</div>

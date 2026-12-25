@@ -74,7 +74,7 @@ export function CaseStudyView({ cs: csEs, lang = 'es' }: { cs: CaseStudy; lang?:
     <section data-snap data-snap-offset="70" className="cs-card cx-wide" aria-label={`${L.kicker}: ${cs.title}`}>
       <style>{`
         .cs-card { border: 1px solid var(--cx-accent-border); border-radius: 18px; background: var(--cx-card); padding: 18px; margin: 0 0 18px; }
-        .cs-kicker { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px var(--cx-mono, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--cx-accent); }
+        .cs-kicker { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--cx-mono, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--cx-accent); }
         .cs-kicker::before { content: ''; width: 6px; height: 6px; background: var(--cx-accent); transform: rotate(45deg); }
         .cs-card h3 { margin: 6px 0 4px; font-size: 19px; color: var(--cx-text); }
         .cs-sub { margin: 0 0 12px; font-size: 13px; color: var(--cx-muted); line-height: 1.5; }
@@ -88,7 +88,7 @@ export function CaseStudyView({ cs: csEs, lang = 'es' }: { cs: CaseStudy; lang?:
         @keyframes cs-in { from { opacity: 0; transform: scale(1.015); } to { opacity: 1; transform: none; } }
         .cs-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-top: 10px; }
         .cs-step { text-align: left; font: inherit; cursor: pointer; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--cx-border); background: var(--cx-card-solid); color: var(--cx-muted); position: relative; overflow: hidden; }
-        .cs-step b { display: block; font: 600 10px var(--cx-mono, monospace); color: var(--cx-faint); letter-spacing: .1em; }
+        .cs-step b { display: block; font: 600 12px var(--cx-mono, monospace); color: var(--cx-faint); letter-spacing: .1em; }
         .cs-step span { font-size: 12px; font-weight: 600; }
         .cs-step[aria-current='true'] { border-color: var(--cx-accent); color: var(--cx-text); }
         .cs-step[aria-current='true']::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; background: var(--cx-accent); animation: cs-bar 4.2s linear both; }
@@ -104,7 +104,7 @@ export function CaseStudyView({ cs: csEs, lang = 'es' }: { cs: CaseStudy; lang?:
         .cs-fact span { display: block; margin-top: 6px; font-size: 12px; color: var(--cx-muted); line-height: 1.4; }
         .cs-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; margin-top: 12px; }
         .cs-foot a { font: 600 13px var(--cx-sans, system-ui); color: var(--cx-accent); text-decoration: none; }
-        .cs-foot small { font-size: 11px; color: var(--cx-faint); }
+        .cs-foot small { font-size: 12px; color: var(--cx-faint); }
         @media (prefers-reduced-motion: reduce) { .cs-stage img, .cs-step::after { animation: none; } }
       `}</style>
       <span className="cs-kicker">{L.kicker}</span>

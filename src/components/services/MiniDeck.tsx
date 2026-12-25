@@ -137,7 +137,7 @@ export function MiniDeck({ lang = 'es', liveUrl }: { lang?: Lang; liveUrl?: stri
         .md-progress { height: 3px; background: var(--cx-soft); } .md-progress i { display: block; height: 100%; background: var(--cx-accent); transition: width .5s cubic-bezier(.22,1,.36,1); }
         .md-slide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; padding: 18px; min-height: 340px; align-items: center; animation: md-in .45s cubic-bezier(.22,1,.36,1) both; }
         @keyframes md-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
-        .md-kicker { font: 600 10.5px var(--cx-mono, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--cx-accent); }
+        .md-kicker { font: 600 12px var(--cx-mono, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--cx-accent); }
         .md-slide h4 { margin: 8px 0; font: 700 22px/1.15 var(--cx-display, system-ui); color: var(--cx-text); letter-spacing: -.02em; }
         .md-slide p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--cx-muted); }
         .md-points { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
@@ -145,10 +145,10 @@ export function MiniDeck({ lang = 'es', liveUrl }: { lang?: Lang; liveUrl?: stri
         .md-points li::before { content: ''; position: absolute; left: 0; top: 6px; width: 7px; height: 7px; background: var(--cx-accent); transform: rotate(45deg); }
         .md-viz { display: flex; flex-direction: column; align-items: center; gap: 8px; position: relative; }
         .md-count { text-align: center; } .md-count span { display: block; font: 700 30px var(--cx-display, system-ui); color: var(--cx-text); font-variant-numeric: tabular-nums; }
-        .md-count.accent span { color: var(--cx-accent); font-size: 38px; } .md-count small, .md-cap { font-size: 11.5px; color: var(--cx-muted); }
+        .md-count.accent span { color: var(--cx-accent); font-size: 38px; } .md-count small, .md-cap { font-size: 12px; color: var(--cx-muted); }
         .md-arrow { font: 600 12px var(--cx-mono, monospace); color: var(--cx-accent); }
         .md-flow { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
-        .md-flow span { font: 500 10.5px var(--cx-mono, monospace); padding: 3px 7px; border-radius: 6px; background: var(--cx-tile); color: var(--cx-text); animation: md-in .4s both; }
+        .md-flow span { font: 500 12px var(--cx-mono, monospace); padding: 3px 7px; border-radius: 6px; background: var(--cx-tile); color: var(--cx-text); animation: md-in .4s both; }
         .md-tax { flex-direction: row; justify-content: center; gap: 18px; flex-wrap: wrap; }
         .md-stats { display: grid; gap: 8px; } .md-stats div { display: flex; align-items: baseline; gap: 8px; } .md-stats b { font: 700 24px var(--cx-display, system-ui); color: var(--cx-accent); min-width: 48px; } .md-stats span { font-size: 12px; color: var(--cx-muted); }
         .md-fps { width: 100%; align-items: stretch; }
@@ -164,7 +164,7 @@ export function MiniDeck({ lang = 'es', liveUrl }: { lang?: Lang; liveUrl?: stri
         .md-nav button:disabled { opacity: .35; cursor: default; }
         .md-dots { display: flex; gap: 5px; align-items: center; } .md-dots button { width: 7px; height: 7px; padding: 0; border-radius: 50%; border: none; background: var(--cx-border-strong); }
         .md-dots button[aria-current='true'] { width: 18px; border-radius: 4px; background: var(--cx-accent); }
-        .md-num { font: 600 11px var(--cx-mono, monospace); color: var(--cx-faint); }
+        .md-num { font: 600 12px var(--cx-mono, monospace); color: var(--cx-faint); }
         @media (max-width: 640px) { .md-slide { grid-template-columns: 1fr; } }
         @media (prefers-reduced-motion: reduce) { .md-slide, .md-points li, .md-bar i, .md-flow span { animation: none; } }
       `}</style>

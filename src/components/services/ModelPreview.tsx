@@ -984,7 +984,7 @@ export function ModelPreview({ mode, detail = 3, pieces = 8, story = 5, surface 
             tl.replaceChildren();
             for (let i = 0; i < n; i++) {
               const chip = document.createElement('span');
-              chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--cx-border);background:var(--cx-card-solid);color:var(--cx-muted);white-space:nowrap;transition:all .25s;pointer-events:auto;cursor:pointer;';
+              chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--cx-border);background:var(--cx-card-solid);color:var(--cx-muted);white-space:nowrap;transition:all .25s;pointer-events:auto;cursor:pointer;';
               chip.addEventListener('click', () => {
                 // seleccionar momento: salta a reproducirlo; el ciclo continúa desde ahí
                 storyActive = Math.min(i, STORY_ANIMS.length - 1);
@@ -1489,7 +1489,7 @@ export function ModelPreview({ mode, detail = 3, pieces = 8, story = 5, surface 
         @media (max-width: 640px) { .cx-preview-mount { height: 240px !important; } }
         .cx-preview-loader { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
           display: flex; flex-direction: column; align-items: center; gap: 8px; transition: opacity .45s ease;
-          font: 500 10.5px var(--cx-mono, ui-monospace, monospace); letter-spacing: .18em; text-transform: uppercase; color: var(--cx-muted); }
+          font: 500 12px var(--cx-mono, ui-monospace, monospace); letter-spacing: .18em; text-transform: uppercase; color: var(--cx-muted); }
         .cx-preview-loader i { position: relative; display: block; width: 120px; height: 2px; background: var(--cx-soft); overflow: hidden; border-radius: 2px; }
         .cx-preview-loader i::after { content: ''; position: absolute; inset: 0; width: 40%;
           background: linear-gradient(90deg, transparent, var(--cx-signal, var(--cx-accent)), transparent); animation: cx-scan 1.1s cubic-bezier(.22,1,.36,1) infinite; }

@@ -177,7 +177,7 @@ export function MediaVisual({ v }: { v: MediaVisualDef }) {
   const tag = v.ai ? <span className="cx-ai-tag">{v.ai === 'ia' ? 'Generada con IA' : '3D + IA'}</span> : null;
   return (
     <div ref={ref} style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', background: 'var(--cx-tile)', aspectRatio: '16 / 9', marginBottom: 14 }}>
-      <style>{`.cx-ai-tag{position:absolute;top:8px;left:8px;z-index:2;font:600 10.5px var(--cx-mono,monospace);letter-spacing:.08em;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff}`}</style>
+      <style>{`.cx-ai-tag{position:absolute;top:8px;left:8px;z-index:2;font:600 12px var(--cx-mono,monospace);letter-spacing:.08em;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff}`}</style>
       {tag}
       {inView && v.kind === 'video' && <video src={v.src} poster={v.poster} autoPlay muted loop playsInline aria-label={v.alt} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
       {inView && v.kind === 'image' && <img src={v.src} alt={v.alt} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}

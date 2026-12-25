@@ -35,14 +35,14 @@ html[data-cx-hero-top] .cx-nav { background: transparent !important; border-bott
 .ih-divider { position: absolute; left: 0; top: 0; width: 1px; height: 0; opacity: 0; will-change: transform, height;
   background: linear-gradient(to bottom, transparent, var(--cx-accent, #ff7a3d) 18%, var(--cx-accent, #ff7a3d) 82%, transparent); }
 .ih-divider::after { content: ''; position: absolute; left: -3px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; background: var(--cx-accent, #ff7a3d); transform: rotate(45deg); box-shadow: 0 0 14px var(--cx-accent, #ff7a3d); }
-.ih-divider span { position: absolute; top: -24px; font: 500 10px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .2em; text-transform: uppercase; color: var(--cx-muted, #9aa1ab); white-space: nowrap; }
+.ih-divider span { position: absolute; top: -24px; font: 500 12px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .2em; text-transform: uppercase; color: var(--cx-muted, #9aa1ab); white-space: nowrap; }
 .ih-divider .l { right: 12px; } .ih-divider .r { left: 12px; }
 
 /* ── HUD de la intro ── */
 .ih-hud { position: absolute; inset: 0; color: var(--ih-ink); transition: opacity .6s ease; }
 .ih-hud.out { opacity: 0; }
 .ih-hud-top, .ih-hud-bot { position: absolute; left: clamp(18px, 3vw, 44px); right: clamp(18px, 3vw, 44px); display: flex; justify-content: space-between; align-items: center;
-  font: 500 10.5px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .24em; text-transform: uppercase; color: var(--ih-mute); }
+  font: 500 12px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .24em; text-transform: uppercase; color: var(--ih-mute); }
 .ih-hud-top { top: clamp(18px, 3.4vh, 40px); }
 .ih-hud-top span:first-child { color: var(--ih-ink); letter-spacing: .3em; }
 .ih-hud-top span:first-child::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 10px; background: #ff7a3d; transform: rotate(45deg) translateY(-1px); }
@@ -66,7 +66,7 @@ html[data-cx-hero-top] .cx-nav { background: transparent !important; border-bott
 .ih-hero { position: relative; width: 100vw; left: 50%; margin-left: -50vw; min-height: calc(100svh - 74px); box-sizing: border-box;
   display: flex; align-items: center; padding: clamp(32px, 6vh, 80px) clamp(20px, 6vw, 104px); text-align: left; }
 .ih-copy { position: relative; z-index: 1; max-width: min(600px, 46vw); }
-.ih-kicker { display: flex; align-items: center; gap: 12px; margin: 0; font: 500 11px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .24em; text-transform: uppercase; color: var(--cx-muted); }
+.ih-kicker { display: flex; align-items: center; gap: 12px; margin: 0; font: 500 12px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .24em; text-transform: uppercase; color: var(--cx-muted); }
 .ih-kicker::before { content: ''; width: 28px; height: 1px; background: var(--cx-accent); }
 .ih-h1 { margin: 22px 0 22px; color: var(--cx-text); opacity: 0; }
 .ih-h1.in { opacity: 1; }
@@ -79,7 +79,7 @@ html[data-cx-hero-top] .cx-nav { background: transparent !important; border-bott
 .ih-btn.pri:hover { box-shadow: 0 18px 40px -12px var(--cx-accent); }
 .ih-btn:focus-visible { outline: 2px solid var(--cx-signal); outline-offset: 3px; }
 .ih-cue { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px;
-  font: 500 10px/1 var(--cx-mono, monospace); letter-spacing: .26em; text-transform: uppercase; color: var(--cx-faint); }
+  font: 500 12px/1 var(--cx-mono, monospace); letter-spacing: .26em; text-transform: uppercase; color: var(--cx-faint); }
 .ih-cue i { width: 1px; height: 34px; background: linear-gradient(var(--cx-faint), transparent); transform-origin: top; animation: ih-cue 2.2s cubic-bezier(.7, 0, .2, 1) infinite; }
 @keyframes ih-cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
 
@@ -180,7 +180,7 @@ html, body { overflow-x: clip; }
 .ih-hud.hit .ih-flash { animation: ih-flash .7s cubic-bezier(.16, 1, .3, 1) both; }
 @keyframes ih-ring { 0% { opacity: .95; transform: scale(.02); } 60% { opacity: .35; } 100% { opacity: 0; transform: scale(1); } }
 @keyframes ih-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
-.ih-hint { position: absolute; left: 0; top: 0; font: 500 10.5px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .2em; text-transform: uppercase;
+.ih-hint { position: absolute; left: 0; top: 0; font: 500 12px/1 var(--cx-mono, ui-monospace, monospace); letter-spacing: .2em; text-transform: uppercase;
   color: var(--cx-muted, #9aa1ab); white-space: nowrap; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
 @media (pointer: coarse) { .ih-hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ih-hud.hit .ih-ring, .ih-hud.hit .ih-flash { animation: none; } }
@@ -245,5 +245,6 @@ html[data-cx-hero='etapas'] .cx-goals-sec .cx-thread { display: none; }
 /* 2026-12-25 — pausa de la animación de portada (WCAG 2.2.2) */
 .ih-pause { position: absolute; right: 24px; bottom: 24px; z-index: 3; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer;
   font: 500 13px/1 var(--cx-sans, system-ui); color: var(--cx-muted); pointer-events: auto; }
-.ih-pause:hover { color: var(--cx-text); } .ih-pause span { font-size: 10px; }
+.ih-pause:hover { color: var(--cx-text); } .ih-pause span { font-size: 12px; }
 @media (max-width: 760px) { .ih-pause { left: 12px; right: auto; bottom: 10px; } }
+@media (max-width: 700px) { .ih-cue { display: none; } } /* en móvil chocaba con «Pausar animación» */

@@ -57,7 +57,7 @@
 /* Eyebrow sobre el título */
 .cx-eyebrow {
   display: inline-flex; align-items: center; gap: 8px; margin: 0 auto 18px;
-  padding: 7px 12px; border-radius: 999px; font: 600 11px/1 var(--cx-sans);
+  padding: 7px 12px; border-radius: 999px; font: 600 12px/1 var(--cx-sans);
   letter-spacing: .14em; text-transform: uppercase; color: var(--cx-accent);
   background: var(--cx-accent-soft); border: 1px solid var(--cx-accent-border);
 }
@@ -125,7 +125,7 @@
 }
 .cx-option:hover::before, .cx-option:focus-visible::before { width: 36px; height: 36px; }
 /* Índice mono [01] en cada opción */
-.cx-option-idx { position: absolute; top: 12px; right: 14px; font: 500 10.5px var(--cx-mono); letter-spacing: .14em; color: var(--cx-faint); }
+.cx-option-idx { position: absolute; top: 12px; right: 14px; font: 500 12px var(--cx-mono); letter-spacing: .14em; color: var(--cx-faint); }
 .cx-option-idx::before { content: '['; color: var(--cx-signal); opacity: .6; }
 .cx-option-idx::after { content: ']'; color: var(--cx-signal); opacity: .6; }
 .cx-option:hover .cx-option-idx { color: var(--cx-signal); }
@@ -169,7 +169,7 @@
 }
 
 /* Ciclo 27 — insignia de caso real en las tarjetas de servicio */
-.cx-case-badge { align-self: flex-start; margin-top: 4px; font: 600 10px var(--cx-mono, monospace); letter-spacing: .12em; text-transform: uppercase;
+.cx-case-badge { align-self: flex-start; margin-top: 4px; font: 600 12px var(--cx-mono, monospace); letter-spacing: .12em; text-transform: uppercase;
   padding: 3px 8px; border-radius: 6px; color: var(--cx-accent); background: var(--cx-accent-soft); border: 1px solid var(--cx-accent-border); }
 
 /* ciclo 31 (auditoría): la 5.ª opción de la portada ya no queda huérfana en la retícula de 2 columnas */
@@ -253,9 +253,9 @@ html[data-cx-theme='dark'] .cx-root.cx-root, .cx-root.cx-root[data-theme='dark']
     background: color-mix(in srgb, var(--cx-card-solid) 94%, transparent);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: var(--cx-shadow-card);
   }
-  .cx-m-price-label { flex: 1 0 100%; font: 500 10.5px/1.2 var(--cx-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cx-accent); }
+  .cx-m-price-label { flex: 1 0 100%; font: 500 12px/1.2 var(--cx-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cx-accent); }
   .cx-m-price-range { font: 700 clamp(1.25rem, 6.2vw, 1.6rem)/1.1 var(--cx-display); letter-spacing: -.02em; color: var(--cx-text); font-variant-numeric: tabular-nums; }
-  .cx-m-price-cur { font: 500 11px var(--cx-mono); letter-spacing: .14em; color: var(--cx-muted); }
+  .cx-m-price-cur { font: 500 12px var(--cx-mono); letter-spacing: .14em; color: var(--cx-muted); }
 }
 @media print { .cx-m-price { display: none !important; } }
 /* P1-8: la barra superior ya es pegajosa en móvil y trae su propio «Atrás»; el botón flotante duplicado tapaba el contenido

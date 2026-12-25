@@ -43,7 +43,7 @@ export function LiveDemoView({ id, lang = 'es' }: { id: string; lang?: Lang }) {
     <section data-snap data-snap-offset="70" className="cs-card cx-wide" aria-label={L(d.title)}>
       <style>{`
         .cs-card { border: 1px solid var(--cx-accent-border); border-radius: 18px; background: var(--cx-card); padding: 18px; margin: 0 0 18px; }
-        .ld-kicker { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px var(--cx-mono, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--cx-accent); }
+        .ld-kicker { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--cx-mono, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--cx-accent); }
         .ld-kicker i { width: 7px; height: 7px; border-radius: 50%; background: var(--cx-accent); box-shadow: 0 0 10px var(--cx-accent); animation: ld-pulse 2.2s ease-in-out infinite; }
         @keyframes ld-pulse { 50% { opacity: .3; } }
         .ld-h { margin: 6px 0 4px; font-size: 19px; color: var(--cx-text); }

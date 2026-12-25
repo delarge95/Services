@@ -469,7 +469,7 @@ export function VariableControl({ v, value, onValue, lang, serviceId }: {
                 {ov.v.kind === 'video'
                   ? <video key={ov.v.src} src={ov.v.src} autoPlay muted loop playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   : <picture key={ov.v.src}><source srcSet={ov.v.src} type="image/avif" /><img src={ov.v.fallback ?? ov.v.src} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></picture>}
-                <figcaption style={{ position: 'absolute', left: 8, bottom: 8, right: 8, font: '500 11.5px var(--cx-sans, system-ui)', color: '#edeee8', textShadow: '0 1px 6px rgba(0,0,0,.8)' }}>
+                <figcaption style={{ position: 'absolute', left: 8, bottom: 8, right: 8, font: '500 12px var(--cx-sans, system-ui)', color: '#edeee8', textShadow: '0 1px 6px rgba(0,0,0,.8)' }}>
                   {!ov.exact && <b style={{ color: '#ff9a66' }}>{lang === 'en' ? 'Reference · ' : 'Referencia · '}</b>}{ov.v.label[lang === 'en' ? 1 : 0]}{ov.v.ia ? (lang === 'en' ? ' · AI-generated' : ' · Generada con IA') : ''}
                 </figcaption>
               </figure>
