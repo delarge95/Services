@@ -16,14 +16,6 @@ import './goal-plates.css';
 type Lang = 'es' | 'en';
 export type PlateOption = { id: string; label: string; desc?: string };
 
-const FIG: Record<string, { es: string; en: string }> = {
-  'web-3d': { es: 'Modelo navegable', en: 'Navigable model' },
-  'video-anim': { es: 'Línea de tiempo', en: 'Timeline' },
-  imagenes: { es: 'Estudio de producto', en: 'Product studio' },
-  ia: { es: 'Agente que responde', en: 'Answering agent' },
-  otros: { es: 'Pieza y ensamble', en: 'Part & assembly' },
-};
-
 /** Trazo que se dibuja con el scroll (pathLength=1 → la animación no depende de la longitud real). */
 const D = ({ d, o = 0, c = '', dash }: { d: string; o?: number; c?: string; dash?: boolean }) => (
   <path d={d} pathLength={dash ? undefined : 1} className={`dr${c ? ' ' + c : ''}${dash ? ' dash' : ''}`} style={{ '--o': o } as CSSProperties} />
@@ -58,7 +50,6 @@ const FIGURES: Record<string, ReactNode> = {
       <D d="M229 94l5 6l6-5" o={0.5} c="acc" />
       <circle cx="189" cy="79" r="3.2" className="hot" />
       <D d="M192 77L220 56H252" o={0.55} c="sig" />
-      <text x="222" y="52" className="lbl">HOTSPOT · 02</text>
       <g className="f-cursor"><D d="M212 128v16l4-4l3 7l3-1.5l-3-7h6z" o={0.6} /></g>
     </>
   ),
@@ -74,7 +65,6 @@ const FIGURES: Record<string, ReactNode> = {
       <D d="M40 142v8M60 143v6M80 143v6M100 142v8M120 143v6M140 143v6M160 142v8M180 143v6M200 143v6M220 142v8M240 143v6M260 143v6M280 142v8" o={0.4} />
       <D d="M70 140l6 6l-6 6l-6-6zM120 140l6 6l-6 6l-6-6zM184 140l6 6l-6 6l-6-6zM250 140l6 6l-6 6l-6-6z" o={0.5} c="acc" />
       <g className="f-head"><D d="M70 128V162M65 124h10l-5 6z" o={0.6} c="sig" /></g>
-      <text x="40" y="174" className="lbl">00:00</text><text x="280" y="174" className="lbl" textAnchor="end">00:04</text>
     </>
   ),
   // 03 — imágenes de producto: frasco en estudio, caja de luz y encuadre de cámara
@@ -89,7 +79,6 @@ const FIGURES: Record<string, ReactNode> = {
       <D d="M44 32L96 20L104 52L52 64Z" o={0.35} />
       <D d="M104 46L134 80M100 58L132 100M92 62L130 124" o={0.45} dash c="ray" />
       <D d="M116 48v-10h10M204 48v-10h-10M116 150v10h10M204 150v10h-10" o={0.55} c="sig" />
-      <text x="214" y="34" className="lbl">f/8 · 1/125 · ISO 100</text>
       <rect x="116" y="38" width="88" height="122" className="f-flash" />
     </>
   ),
@@ -120,7 +109,6 @@ const FIGURES: Record<string, ReactNode> = {
       </g>
       <D d="M60 100H160M110 50V150" o={0.25} dash c="axis" />
       <D d="M68 152v10M152 152v10M68 158H152M68 158l6-3v6zM152 158l-6-3v6z" o={0.35} c="sig" />
-      <text x="110" y="176" className="lbl" textAnchor="middle">Ø 84.0</text>
       <D d="M190 96h96v34h-96z" o={0.4} />
       <D d="M216 113a5 5 0 1 1-10 0a5 5 0 1 1 10 0M270 113a5 5 0 1 1-10 0a5 5 0 1 1 10 0" o={0.5} />
       <D d="M211 70V108M265 70V108" o={0.55} dash c="axis" />
@@ -132,9 +120,8 @@ const FIGURES: Record<string, ReactNode> = {
   ),
 };
 
-export function GoalPlates({ options, onPick, lang = 'es' }: { options: PlateOption[]; onPick: (id: string) => void; lang?: Lang }) {
+export function GoalPlates({ options, onPick }: { options: PlateOption[]; onPick: (id: string) => void; lang?: Lang }) {
   const ref = useRef<HTMLDivElement>(null);
-  const en = lang === 'en';
   useEffect(() => {
     const root = ref.current; if (!root) return;
     const plates = [...root.querySelectorAll<HTMLElement>('.cx-plate')];
@@ -238,14 +225,11 @@ export function GoalPlates({ options, onPick, lang = 'es' }: { options: PlateOpt
       {options.map((o, i) => (
         <button key={o.id} type="button" data-id={o.id} className={`cx-plate cx-plate-${i < 3 ? 'a' : 'b'}`} onClick={() => onPick(o.id)} aria-label={`${o.label}. ${o.desc ?? ''}`}>
           <span className="cx-plate-fig">
-            <span className="cx-plate-tag" aria-hidden="true">FIG. {String(i + 1).padStart(2, '0')} — {(FIG[o.id] ?? FIG['web-3d'])[en ? 'en' : 'es']}</span>
             <svg viewBox="0 0 320 180" aria-hidden="true" preserveAspectRatio="xMidYMid meet">{FIGURES[o.id] ?? FIGURES['web-3d']}</svg>
           </span>
           <span className="cx-plate-txt">
-            <span className="cx-plate-idx" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
             <strong>{o.label}</strong>
             {o.desc && <span className="cx-plate-desc">{o.desc}</span>}
-            <span className="cx-plate-go" aria-hidden="true">{en ? 'Quote' : 'Cotizar'} <i>→</i></span>
           </span>
         </button>
       ))}

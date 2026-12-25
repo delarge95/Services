@@ -43,6 +43,8 @@ export function TwinSightFeature({ lang = 'es' }: { lang?: Lang }) {
     e.preventDefault(); setI(n); (e.currentTarget.children[n] as HTMLElement).focus();
   };
   const ext = en ? ' (opens in a new tab)' : ' (se abre en una pestaña nueva)';
+  const SHOWN = [TWINSIGHT.facts[0], TWINSIGHT.facts[2]];
+  const facts = (list: typeof SHOWN) => list.map((f) => <div key={f.label[0]}><dt>{tx(f.label, lang)}</dt><dd>{tx(f.value, lang)}</dd></div>);
 
   return (
     <section id="cx-twinsight" data-snap className="pf-ts pf-wide" aria-labelledby="pf-ts-h">
@@ -53,9 +55,7 @@ export function TwinSightFeature({ lang = 'es' }: { lang?: Lang }) {
         <div className="pf-ctas">
           <a className="pf-btn pri" href={TWINSIGHT_LINKS.landing} target="_blank" rel="noopener">{en ? 'Open TwinSight' : 'Abrir TwinSight'} <span aria-hidden="true">↗</span><span className="pf-sr">{ext}</span></a>
           <button type="button" className="pf-btn pf-try" aria-pressed={live} onClick={() => setLive((v) => !v)}>{live ? (en ? 'Back to the clips' : 'Volver a los clips') : (en ? 'Try it here' : 'Probarlo aquí')}</button>
-          <a className="pf-link" href={TWINSIGHT_LINKS.code} target="_blank" rel="noopener">{en ? 'Code on GitHub' : 'Código en GitHub'}<span className="pf-sr">{ext}</span></a>
         </div>
-        <p className="pf-role">{tx(TWINSIGHT.role, lang)}</p>
       </div>
       <div className="pf-ts-stage" ref={box}>
         <div className="pf-frame" id="pf-ts-panel" role={live ? undefined : 'tabpanel'} aria-labelledby={live ? undefined : `pf-tab-${view.id}`}>
@@ -77,9 +77,14 @@ export function TwinSightFeature({ lang = 'es' }: { lang?: Lang }) {
           <p className="pf-caption">{tx(view.caption, lang)}</p>
         </>}
       </div>
-      <dl className="pf-facts">
-        {TWINSIGHT.facts.map((f) => <div key={f.label[0]}><dt>{tx(f.label, lang)}</dt><dd>{tx(f.value, lang)}</dd></div>)}
-      </dl>
+      {/* 2026-12-24: a la vista, dos cifras (triángulos y usabilidad); las demás, el papel y el código, plegados */}
+      <dl className="pf-facts">{facts(SHOWN)}</dl>
+      <details className="pf-more">
+        <summary>{en ? 'More about the project' : 'Más sobre el proyecto'}</summary>
+        <dl className="pf-facts">{facts(TWINSIGHT.facts.filter((f) => !SHOWN.includes(f)))}</dl>
+        <p className="pf-role">{tx(TWINSIGHT.role, lang)}</p>
+        <a className="pf-link" href={TWINSIGHT_LINKS.code} target="_blank" rel="noopener">{en ? 'Code on GitHub' : 'Código en GitHub'}<span className="pf-sr">{ext}</span></a>
+      </details>
     </section>
   );
 }

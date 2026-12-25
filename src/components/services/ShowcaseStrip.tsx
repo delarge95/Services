@@ -12,6 +12,7 @@ import './portfolio.css';
 const ModelViewer = lazy(() => import('./ModelViewer'));   // three.js solo llega al abrir una ficha con modelo
 
 type Lang = 'es' | 'en';
+const SHOWN = 3;
 
 function WorkDialog({ w, lang, onClose }: { w: WorkItem; lang: Lang; onClose: () => void }) {
   const en = lang === 'en';
@@ -47,6 +48,7 @@ function WorkDialog({ w, lang, onClose }: { w: WorkItem; lang: Lang; onClose: ()
 export function ShowcaseStrip({ lang = 'es' }: { lang?: Lang }) {
   const en = lang === 'en';
   const [openId, setOpenId] = useState<string | null>(null);
+  const [all, setAll] = useState(false);   // 2026-12-24: tres piezas a la vista; el resto sigue en el HTML, tras «Ver todo»
   const last = useRef<HTMLButtonElement | null>(null);
   const go = (w: WorkItem, el: HTMLButtonElement) => {
     if (w.action.kind === 'case') { last.current = el; setOpenId(w.id); return; }
@@ -60,9 +62,9 @@ export function ShowcaseStrip({ lang = 'es' }: { lang?: Lang }) {
         <h2 id="cx-show-h">{en ? 'More work' : 'Más trabajo'}</h2>
         <p>{en ? 'All of it is my own. Open a piece, or try it live.' : 'Todo es propio. Abre una pieza o pruébala en vivo.'}</p>
       </div>
-      <div className="pf-grid">
-        {WORKS.map((w) => (
-          <button key={w.id} type="button" className={`cx-show-card pf-card ${w.span}`} onClick={(e) => go(w, e.currentTarget)}>
+      <div className={`pf-grid${all ? ' all' : ''}`} id="pf-grid">
+        {WORKS.map((w, n) => (
+          <button key={w.id} type="button" hidden={!all && n >= SHOWN} className={`cx-show-card pf-card ${w.span}`} onClick={(e) => go(w, e.currentTarget)}>
             <span className="pf-media"><img src={(en && w.imgEn) || w.img} alt={tx(w.alt, lang)} loading="lazy" decoding="async" /></span>
             <span className="pf-body">
               <span className="pf-tag">{tx(w.tag, lang)}</span>
@@ -72,6 +74,11 @@ export function ShowcaseStrip({ lang = 'es' }: { lang?: Lang }) {
             </span>
           </button>
         ))}
+      </div>
+      <div className="pf-all">
+        <button type="button" className="pf-btn" aria-expanded={all} aria-controls="pf-grid" onClick={() => setAll((v) => !v)}>
+          {all ? (en ? 'Show less' : 'Ver menos') : (en ? 'See all' : 'Ver todo')}
+        </button>
       </div>
       {opened && <WorkDialog w={opened} lang={lang} onClose={() => { setOpenId(null); last.current?.focus({ preventScroll: true }); }} />}
     </section>

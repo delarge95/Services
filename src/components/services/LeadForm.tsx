@@ -177,10 +177,10 @@ export function LeadForm({ summary, url, lang = 'es', quoteId }: LeadFormProps) 
   const whatsapp = `https://wa.me/${BRAND.whatsappNumber}?text=${encodeURIComponent(body)}`;
 
   const field: CSSProperties = { width: '100%', minHeight: 44, padding: '10px 12px', font: 'inherit', fontSize: 16, color: 'var(--cx-text)', background: 'var(--cx-card-solid, #fff)', border: '1px solid var(--cx-border-strong)', borderRadius: 0, boxSizing: 'border-box' };
-  const label: CSSProperties = { display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--cx-text)', marginBottom: 4 };
-  const errStyle: CSSProperties = { margin: '4px 0 0', fontSize: 12.5, color: 'var(--lf-err)', lineHeight: 1.35 };
-  const hint: CSSProperties = { margin: '4px 0 0', fontSize: 12.5, color: 'var(--cx-muted)', lineHeight: 1.35 };
-  const linkBtn: CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 44, boxSizing: 'border-box', padding: '10px 14px', font: 'inherit', fontSize: 13, fontWeight: 600, textDecoration: 'none', color: 'var(--cx-text)', border: '1px solid var(--cx-border-strong)', background: 'transparent' };
+  const label: CSSProperties = { display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--cx-text)', marginBottom: 4 };
+  const errStyle: CSSProperties = { margin: '4px 0 0', fontSize: 14, color: 'var(--lf-err)', lineHeight: 1.35 };
+  const hint: CSSProperties = { margin: '4px 0 0', fontSize: 14, color: 'var(--cx-muted)', lineHeight: 1.35 };
+  const linkBtn: CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 44, boxSizing: 'border-box', padding: '10px 14px', font: 'inherit', fontSize: 14, fontWeight: 600, textDecoration: 'none', color: 'var(--cx-text)', border: '1px solid var(--cx-border-strong)', background: 'transparent' };
   const box = (k: string) => ({ ...field, borderColor: errors[k] ? 'var(--lf-err)' : 'var(--cx-border-strong)' });
   const bad = (k: string) => (errors[k] ? true : undefined);
   const describedBy = (k: string, extra?: string) => [errors[k] ? id(`${k}-err`) : '', extra ?? ''].filter(Boolean).join(' ') || undefined;
@@ -197,12 +197,12 @@ export function LeadForm({ summary, url, lang = 'es', quoteId }: LeadFormProps) 
   }
 
   return (
-    <section className="cx-lead" aria-labelledby={id('title')} data-noprint style={{ marginTop: 16, padding: 16, border: '1px solid var(--cx-border-strong)', background: 'var(--cx-card-solid, #fff)', color: 'var(--cx-text)' }}>
+    <section className="cx-lead" aria-labelledby={id('title')} data-noprint style={{ marginTop: 16, padding: 24, border: '1px solid var(--cx-border-strong)', background: 'var(--cx-card-solid, #fff)', color: 'var(--cx-text)' }}>
       <style>{LEAD_CSS}</style>
       <h3 id={id('title')} style={{ margin: '0 0 4px', fontSize: 16 }}>{t.title}</h3>
-      <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.45, color: 'var(--cx-muted)' }}>{t.intro}</p>
+      <p style={{ margin: '0 0 20px', fontSize: 15, lineHeight: 1.5, color: 'var(--cx-muted)' }}>{t.intro}</p>
 
-      <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={status === 'sending'} style={{ display: 'grid', gap: 12 }}>
+      <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={status === 'sending'} style={{ display: 'grid', gap: 20 }}>
         <div>
           <label htmlFor={id('name')} style={label}>{t.name}</label>
           <input id={id('name')} name="name" type="text" autoComplete="name" required maxLength={80} value={v.name} onChange={set('name')}
@@ -240,7 +240,7 @@ export function LeadForm({ summary, url, lang = 'es', quoteId }: LeadFormProps) 
         </div>
 
         <div>
-          <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13.5, lineHeight: 1.4, cursor: 'pointer' }}>
+          <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minHeight: 44, fontSize: 15, lineHeight: 1.4, cursor: 'pointer' }}>
             <input name="consent" type="checkbox" checked={v.consent} onChange={set('consent')} required
               aria-invalid={bad('consent')} aria-describedby={describedBy('consent', id('privacy'))}
               style={{ width: 22, height: 22, margin: 0, flex: '0 0 auto', accentColor: 'var(--cx-accent)' }} />
@@ -261,13 +261,13 @@ export function LeadForm({ summary, url, lang = 'es', quoteId }: LeadFormProps) 
       </form>
 
       <p aria-live="polite" style={{ margin: 0 }}>
-        {status === 'sending' && <span style={{ display: 'block', marginTop: 8, fontSize: 13, color: 'var(--cx-muted)' }}>{t.sending}</span>}
+        {status === 'sending' && <span style={{ display: 'block', marginTop: 8, fontSize: 14, color: 'var(--cx-muted)' }}>{t.sending}</span>}
       </p>
 
       {status === 'error' && (
         <div role="alert" style={{ marginTop: 14, padding: 12, border: '1px solid var(--lf-err)' }}>
           <strong style={{ display: 'block', fontSize: 14, marginBottom: 4 }}>{t.errTitle}</strong>
-          <p style={{ margin: '0 0 10px', fontSize: 13.5, lineHeight: 1.45 }}>{failKind === 'daily' ? t.errDaily : t.errGeneric}</p>
+          <p style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.45 }}>{failKind === 'daily' ? t.errDaily : t.errGeneric}</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a href={whatsapp} target="_blank" rel="noopener noreferrer" style={{ ...linkBtn, background: WA_GREEN, color: '#fff', borderColor: WA_GREEN }}>{t.viaWa}</a>
             <a href={mailto} style={linkBtn}>{t.viaMail}</a>

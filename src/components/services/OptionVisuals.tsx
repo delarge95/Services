@@ -52,7 +52,7 @@ export function ChoicePreview({ kind, current, hovered, lang = 'es' }: { kind: C
   return (
     <div style={{ marginBottom: 14 }}>
       <LazyModelPreview {...live} lang={lang} height={260} />
-      <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--cx-muted)', marginTop: 2 }} aria-live="polite">{caption}</div>
+      <div style={{ textAlign: 'center', fontSize: 14, color: 'var(--cx-muted)', marginTop: 8 }} aria-live="polite">{caption}</div>
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function Diagram({ kind, value, max = 10, answers, lang = 'es' }: { kind:
         {Array.from({ length: shots }, (_, i) => (
           <rect key={i} x={22 + (i * (360 * w) / 100) / shots} y="56" width={Math.max(4, (360 * w) / 100 / shots - 4)} height="28" rx="4" fill={C.acc} opacity={0.55 + 0.45 * ((i + 1) / shots)} style={{ transition: 'all .4s' }} />
         ))}
-        <text x="20" y="30" fill={C.text} fontSize="13" fontFamily="var(--cx-mono, monospace)">{n} {max > 20 ? 's' : ''} · {shots} {shots === 1 ? 'shot' : 'shots'}</text>
+        <text x="20" y="30" fill={C.text} fontSize="14" fontFamily="var(--cx-mono, monospace)">{n} {max > 20 ? 's' : ''} · {shots} {shots === 1 ? 'shot' : 'shots'}</text>
       </svg>
     );
   }
@@ -89,7 +89,7 @@ export function Diagram({ kind, value, max = 10, answers, lang = 'es' }: { kind:
     return (
       <svg viewBox="0 0 400 150" style={box} role="img" aria-label={`${k} ${kind === 'channels' ? (en ? 'channels' : 'canales') : (en ? 'connected systems' : 'sistemas conectados')}`}>
         <circle cx="200" cy="75" r="26" fill={C.acc} opacity="0.9" />
-        <text x="200" y="80" textAnchor="middle" fill="var(--cx-on-accent)" fontSize="12" fontWeight="700">IA</text>
+        <text x="200" y="80" textAnchor="middle" fill="var(--cx-on-accent)" fontSize="14" fontWeight="700">IA</text>
         {labels.map((l, i) => {
           const a = (i / labels.length) * Math.PI * 2 - Math.PI / 2;
           const x = 200 + Math.cos(a) * 130, y = 75 + Math.sin(a) * 52;
@@ -99,8 +99,8 @@ export function Diagram({ kind, value, max = 10, answers, lang = 'es' }: { kind:
               <line x1="200" y1="75" x2={x} y2={y} stroke={on ? C.sig : C.line} strokeWidth={on ? 1.6 : 1} strokeDasharray={on ? '0' : '3 4'}>
                 {on && <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.2s" repeatCount="indefinite" />}
               </line>
-              <rect x={x - 34} y={y - 11} width="68" height="22" rx="6" fill={C.tile} stroke={on ? C.sig : C.line} />
-              <text x={x} y={y + 4} textAnchor="middle" fill={C.text} fontSize="10.5">{l}</text>
+              <rect x={x - 42} y={y - 12} width="84" height="24" rx="6" fill={C.tile} stroke={on ? C.sig : C.line} />
+              <text x={x} y={y + 5} textAnchor="middle" fill={C.text} fontSize="14">{l}</text>
             </g>
           );
         })}
@@ -117,11 +117,11 @@ export function Diagram({ kind, value, max = 10, answers, lang = 'es' }: { kind:
       <svg viewBox="0 0 400 110" style={box} role="img" aria-label={`${en ? 'Data flow' : 'Flujo de datos'}: ${nodes.join(' → ')}`}>
         {nodes.map((t, i) => (
           <g key={t}>
-            <rect x={20 + i * step} y="38" width={step - 30} height="34" rx="8" fill={C.tile} stroke={i === nodes.length - 1 ? C.acc : C.line} />
-            <text x={20 + i * step + (step - 30) / 2} y="59" textAnchor="middle" fill={C.text} fontSize="11">{t}</text>
+            <rect x={20 + i * step} y="38" width={step - 20} height="34" rx="8" fill={C.tile} stroke={i === nodes.length - 1 ? C.acc : C.line} />
+            <text x={20 + i * step + (step - 20) / 2} y="60" textAnchor="middle" fill={C.text} fontSize="14">{t}</text>
             {i < nodes.length - 1 && (
               <g>
-                <line x1={20 + i * step + step - 30} y1="55" x2={20 + (i + 1) * step} y2="55" stroke={C.sig} strokeWidth="1.6" strokeDasharray="4 4">
+                <line x1={20 + i * step + step - 20} y1="55" x2={20 + (i + 1) * step} y2="55" stroke={C.sig} strokeWidth="1.6" strokeDasharray="4 4">
                   <animate attributeName="stroke-dashoffset" from="16" to="0" dur="0.9s" repeatCount="indefinite" />
                 </line>
               </g>
@@ -141,7 +141,7 @@ export function Diagram({ kind, value, max = 10, answers, lang = 'es' }: { kind:
         const g = (
           <g key={t} opacity={i < k ? 1 : 0.2} style={{ transition: 'opacity .35s' }}>
             <rect x={x} y={60 - h / 2} width={w} height={h} rx="4" fill={i < k ? C.acc : 'none'} fillOpacity="0.2" stroke={i < k ? C.acc : C.line} />
-            <text x={x + w / 2} y="100" textAnchor="middle" fill={C.text} fontSize="10.5" fontFamily="var(--cx-mono, monospace)">{t}</text>
+            <text x={x + w / 2} y="100" textAnchor="middle" fill={C.text} fontSize="14" fontFamily="var(--cx-mono, monospace)">{t}</text>
           </g>
         );
         x += w + 16;

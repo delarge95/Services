@@ -122,8 +122,12 @@ const faq = faqFor(lang);
         --cx-shadow-knob: 0 2px 8px rgba(0,0,0,0.6); --cx-obj-shadow: rgba(0,0,0,0.65);
       }
       /* Bloque SSR rastreable (2026-11-16): al pie, plegado en <details>; no aparece en la impresión/PDF de la cotización. */
-      .cxseo { max-width: 1240px; box-sizing: border-box; margin: 0 auto; padding: 28px 20px 96px; font-family: Inter, system-ui, sans-serif; color: var(--cx-text, #0e1726); font-size: 14px; line-height: 1.55; }
-      .cxseo h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.01em; }
+      .cxseo { width: min(1240px, calc(100% - 40px)); box-sizing: border-box; margin: 0 auto; padding: 0 0 96px; font-family: Inter, system-ui, sans-serif; color: var(--cx-text, #0e1726); font-size: 14px; line-height: 1.55; }
+      .cxseo h2 { display: inline; margin: 0; font-size: 16px; letter-spacing: -0.01em; }
+      .cxseo-all > p { margin-top: 8px; }
+      .cxseo .cxseo-all { border-top: 0; }
+      .cxseo-lang { margin-top: 8px !important; }
+      @media (min-width: 900px) { .cxseo { width: min(1240px, calc(100% - 180px)); } }
       .cxseo h3 { margin: 16px 0 6px; font-size: 14px; }
       .cxseo p { margin: 0 0 10px; color: var(--cx-muted, #556070); max-width: 78ch; }
       .cxseo details { border-top: 1px solid var(--cx-border-strong, rgba(14,23,38,0.17)); }
@@ -135,16 +139,20 @@ const faq = faqFor(lang);
       .cxseo li strong, .cxseo dt { color: var(--cx-text, #0e1726); font-weight: 600; }
       .cxseo dt { margin-top: 10px; }
       .cxseo dd { margin: 2px 0 0; }
-      .cxseo small { display: block; font-size: 12.5px; color: var(--cx-faint, #8792a2); }
+      .cxseo small { display: block; font-size: 14px; color: var(--cx-faint, #8792a2); }
       .cxseo nav { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-top: 12px; border-top: 1px solid var(--cx-border-strong, rgba(14,23,38,0.17)); }
       .cxseo a { display: inline-flex; align-items: center; min-height: 44px; color: var(--cx-text, #0e1726); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+      /* la pantalla de precio se queda con su única columna (el bloque sigue en el HTML que leen los buscadores) */
+      body:has(.cx-result) .cxseo { display: none; }
       @media print { .cxseo { display: none !important; } }
     </style>
   </head>
   <body style="margin:0; font-family:-apple-system,'Segoe UI',Inter,system-ui,sans-serif; background:#f4f6f9;">
     <CotizadorRedesign client:load lang={lang} />
     <section class="cxseo" data-noprint aria-label={c.aria}>
-      <h2>{c.h2}</h2>
+      {/* 2026-12-24: un solo pie. Todo el texto sigue en el HTML, dentro de un desplegable; a la vista queda el cambio de idioma */}
+      <details class="cxseo-all">
+      <summary><h2>{c.h2}</h2></summary>
       <p>{c.intro}</p>
       <details>
         <summary>{c.servicesSummary}</summary>
@@ -175,10 +183,11 @@ const faq = faqFor(lang);
         </dl>
       </details>
       <nav aria-label={c.linksLabel}>
-        <a href={PAGE_PATHS[other]} hreflang={other} lang={other}>{c.other}</a>
         <a href={PROTOTYPE_URL}>{c.prototype}</a>
         {PROFILE_LINKS.map((l) => <a href={l.href} rel="me noopener">{l.label}</a>)}
       </nav>
+      </details>
+      <p class="cxseo-lang"><a href={PAGE_PATHS[other]} hreflang={other} lang={other}>{c.other}</a></p>
     </section>
     <script>
       /* DESPACHO-17 P1-1: analítica sin cookies; inactiva mientras ANALYTICS_ENDPOINT esté vacío. */

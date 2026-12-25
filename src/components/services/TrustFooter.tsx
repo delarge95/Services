@@ -43,23 +43,25 @@ export function TrustFooter({ lang = 'es', profile = true }: TrustFooterProps) {
   const linkStyle: CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 2px', color: 'var(--cx-text)', fontSize: 14, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 };
 
   return (
-    <footer className="cx-trust" aria-labelledby={profile ? 'cx-trust-title' : 'cx-trust-points'} data-noprint style={{ position: 'relative', marginTop: 32, padding: '20px 0 8px', borderTop: '1px solid var(--cx-border-strong)', color: 'var(--cx-text)' }}>
+    <footer className="cx-trust" aria-labelledby={profile ? 'cx-trust-title' : 'cx-trust-points'} data-noprint style={{ position: 'relative', marginTop: 64, padding: '40px 0 8px', borderTop: '1px solid var(--cx-border-strong)', color: 'var(--cx-text)' }}>
       <style>{`.cx-trust a:focus-visible{outline:2px solid var(--cx-accent,#c4400d);outline-offset:2px}`}</style>
-      <div style={{ display: 'grid', gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+      <div style={{ display: 'grid', gap: 24, alignItems: 'start', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
         {profile && <div>
           <h2 id="cx-trust-title" style={{ margin: '0 0 8px', fontSize: 16 }}>{p.heading}</h2>
-          <p style={{ margin: '0 0 6px', fontSize: 14, lineHeight: 1.5, fontWeight: 600 }}>{p.line1}</p>
-          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: 'var(--cx-muted)' }}>{p.line2}</p>
+          <p style={{ margin: '0 0 6px', fontSize: 15, lineHeight: 1.6, fontWeight: 600 }}>{p.line1}</p>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: 'var(--cx-muted)' }}>{p.line2}</p>
         </div>}
-        <div>
-          <h3 id="cx-trust-points" style={{ margin: '0 0 8px', fontSize: 14 }}>{en ? 'What you can count on' : 'Lo que puedes esperar'}</h3>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.5, color: 'var(--cx-muted)' }}>
-            {trust.map((t) => <li key={t} style={{ marginBottom: 4 }}>{t}</li>)}
+        <details>
+          <summary style={{ display: 'flex', alignItems: 'center', minHeight: 44, cursor: 'pointer' }}>
+            <h3 id="cx-trust-points" style={{ margin: 0, fontSize: 15 }}>{en ? 'What you can count on' : 'Lo que puedes esperar'} <span aria-hidden="true">+</span></h3>
+          </summary>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 15, lineHeight: 1.6, color: 'var(--cx-muted)' }}>
+            {trust.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}
           </ul>
-        </div>
+        </details>
       </div>
 
-      <nav aria-label={en ? 'Profiles and contact' : 'Perfiles y contacto'} style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 18px' }}>
+      <nav aria-label={en ? 'Profiles and contact' : 'Perfiles y contacto'} style={{ marginTop: 24, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 24px' }}>
         {items.map((i) => (
           <a key={i.key} href={i.href} target="_blank" rel="noopener noreferrer" style={linkStyle}>
             {i.label}<span style={sr}>{newTab}</span>

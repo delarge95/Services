@@ -162,6 +162,10 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('cx-wizard-level', { detail: { level } }));
   }, [level]);
+  // 2026-12-24: identificador del paso, para llevar la vista a su inicio y el foco a su título (stepNav.ts)
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('cx-wizard-step', { detail: { level, rootChoice, subChoice } }));
+  }, [level, rootChoice, subChoice]);
   useEffect(() => {
     const onBack = () => goBackRef.current();
     window.addEventListener('cx-wizard-back', onBack);
@@ -236,49 +240,50 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
           {/* ciclo 32: pantalla de inicio que se convierte en el hero ("de lo complejo a lo esencial") */}
           {rootChoice !== 'no-se' && <IntroHero lang={en ? 'en' : 'es'} />}
           {/* ciclo 42: la sección ocupa la pantalla completa (como el hero y el trabajo real) y es un punto de ajuste */}
-          <section id="cx-goals" data-snap data-snap-ahead="0.4" className="cx-goals-sec">
+          {rootChoice !== 'no-se' && <section id="cx-goals" data-step data-snap data-snap-ahead="0.4" className="cx-goals-sec">
           <i className="cx-thread" aria-hidden="true" />
-          <span className="cx-eyebrow" data-fly>{en ? '3D · Web · AI — quote in 1 minute' : '3D · Web · IA — cotiza en 1 minuto'}</span>
+          {/* 2026-12-24: la píldora se retiró (su texto pasó al desplegable de abajo); el hueco se conserva porque el dron aterriza sobre él */}
+          <span className="cx-eyebrow cx-eyebrow-gap" data-fly aria-hidden="true" />
           {/* ciclo 38: el título sale de la explosión del dron en LINEART y se rellena al asentarse (o con el cursor) */}
-          <h2 className="cx-goals-title lt-on" data-fly style={{
+          <h2 className="cx-goals-title lt-on" data-fly data-step-title tabIndex={-1} style={{
             fontSize: 'clamp(2.2rem, 5vw, 3.5rem)', fontWeight: 700,
             letterSpacing: '-0.03em', color: 'var(--cx-text)', textAlign: 'center',
-            margin: '0 0 12px', lineHeight: 1.1,
+            margin: '0 0 16px', lineHeight: 1.1,
           }}>{en ? <><span className="lt">What do you want to </span><span className="cx-ember lt">achieve</span><span className="lt">?</span></> : <><span className="lt">¿Qué quieres </span><span className="cx-ember lt">lograr</span><span className="lt">?</span></>}</h2>
-          <p data-fly style={{ fontSize: 17, color: 'var(--cx-muted)', textAlign: 'center', margin: '0 0 10px' }}>
+          <p data-fly style={{ fontSize: 17, color: 'var(--cx-muted)', textAlign: 'center', margin: '0 0 40px' }}>
             {en ? W.l1Sub : 'Elige una opción y te guiamos paso a paso.'}
           </p>
-          {/* ciclo 11: prototipo en vivo — la demo real del trabajo (Twinsight X500) */}
-          <div data-fly style={{ textAlign: 'center', margin: '0 0 26px' }}>
-            <a href={BRAND.prototypeUrl} target="_blank" rel="noopener noreferrer" className="cx-prototype-link cx-protolink"
-              style={{ fontSize: 14.5, fontWeight: 500, color: 'var(--cx-accent)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              {en ? W.prototypeLink : 'Mira un prototipo en vivo: TwinSight X500'}
-              <ExternalIcon size={13} />
-            </a>
-          </div>
           {/* ciclo 37: láminas técnicas (esencial → complejo) en vez de cajas con icono */}
           <GoalPlates lang={en ? 'en' : 'es'} options={ROOT_OPTIONS.filter(o => o.id !== 'no-se').map(o => ({ id: o.id, ...optText('__root', o) }))}
             onPick={(id) => { setRootChoice(id); setAnswers({}); setLevel(2); }} />
-          <div style={{ textAlign: 'center', marginTop: 24 }}>
+          <div style={{ textAlign: 'center', marginTop: 32 }}>
             <button onClick={() => setRootChoice('no-se')} className="cx-softbtn"
-              style={{ font: '500 15px inherit', color: 'var(--cx-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 20px' }}>
+              style={{ fontFamily: 'inherit', fontWeight: 500, fontSize: 15, color: 'var(--cx-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 20px', minHeight: 44 }}>
               {en ? W.notSure : 'No estoy seguro — ayúdame a decidir →'}
             </button>
+            {/* 2026-12-24: antes píldora y enlace sueltos sobre las opciones */}
+            <details className="cx-goals-more">
+              <summary>{en ? 'More information' : 'Más información'}</summary>
+              <p>{en ? '3D · Web · AI — quote in 1 minute' : '3D · Web · IA — cotiza en 1 minuto'}</p>
+              {/* ciclo 11: prototipo en vivo — la demo real del trabajo (Twinsight X500) */}
+              <a href={BRAND.prototypeUrl} target="_blank" rel="noopener noreferrer" className="cx-prototype-link cx-protolink">
+                {en ? W.prototypeLink : 'Mira un prototipo en vivo: TwinSight X500'}
+                <ExternalIcon size={13} />
+              </a>
+            </details>
           </div>
-          </section>
+          </section>}
           {/* ciclo 31 (auditoría de marketing): trabajo real visible desde la portada */}
           {/* 2026-12-23: portada = portafolio. TwinSight es el proyecto principal; después, el resto del trabajo y quién soy */}
           {rootChoice !== 'no-se' && <><TwinSightFeature lang={en ? 'en' : 'es'} /><ShowcaseStrip lang={en ? 'en' : 'es'} /><AboutSection lang={en ? 'en' : 'es'} /></>}
-          {/* DESPACHO-17 WP4 (P0-3): quién hay detrás, al final de la portada */}
-          <div className="pf-wide"><TrustFooter lang={lang} profile={rootChoice === 'no-se'} /></div>
         </div>
       )}
 
       {/* NO ESTOY SEGURO */}
       {level === 1 && rootChoice === 'no-se' && (
-        <div style={{ paddingTop: 60, textAlign: 'center' }}>
-          <h2 className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem,3vw,2.4rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 8px' }}>{en ? W.ideaTitle : 'Cuéntame tu idea'}</h2>
-          <p style={{ fontSize: 15, color: 'var(--cx-muted)', margin: '0 0 40px' }}>{en ? W.ideaSub : 'No necesitas saber cómo se llama — describe lo que imaginas.'}</p>
+        <div data-step className="cx-step" style={{ textAlign: 'center' }}>
+          <h2 data-step-title tabIndex={-1} className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem,3vw,2.4rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 8px' }}>{en ? W.ideaTitle : 'Cuéntame tu idea'}</h2>
+          <p style={{ fontSize: 16, color: 'var(--cx-muted)', margin: '0 0 48px' }}>{en ? W.ideaSub : 'No necesitas saber cómo se llama — describe lo que imaginas.'}</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 14, maxWidth: 760, margin: '0 auto' }}>
             {/* ciclo 25: el asistente con precios reales también como camino para indecisos */}
             <button type="button" className="cx-option" onClick={() => window.dispatchEvent(new CustomEvent('cx-open-chat', { detail: { prompt: '¿Qué servicios hay?' } }))}
@@ -298,23 +303,26 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
               <span style={{ fontSize: 13, color: 'var(--cx-muted)' }}>{en ? W.ideaMail : 'Adjunta archivos si los tienes'}</span>
             </a>
           </div>
-          <button onClick={() => setRootChoice('')} style={{ marginTop: 20, font: '600 14px inherit', color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer' }}>{en ? W.back : '← Volver'}</button>
+          <button onClick={() => setRootChoice('')} className="cx-back" style={{ marginTop: 32, fontFamily: 'inherit', fontWeight: 600, fontSize: 14, color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer' }}>{en ? W.back : '← Volver'}</button>
         </div>
       )}
+
+      {/* DESPACHO-17 WP4 (P0-3): quién hay detrás, al final de la portada */}
+      {level === 1 && <div className="pf-wide"><TrustFooter lang={lang} profile={rootChoice === 'no-se'} /></div>}
 
       {/* RAMAS PRÓXIMAMENTE (video / imágenes / IA): contacto directo, sin dead-end */}
       {/* ═══ NIVEL 2 (ciclo 24): ramas generadas del catálogo — video, imágenes, IA, otros ═══ */}
       {level === 2 && SERVICE_ROOTS[rootChoice] && (
-        <div data-snap data-snap-offset="9999" style={{ paddingTop: 40 }}>
+        <div data-step data-snap data-snap-offset="9999" className="cx-step">
           <button onClick={goBack} className="cx-back"
-            style={{ font: '500 14px inherit', color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: 20 }}>
+            style={{ fontFamily: 'inherit', fontWeight: 500, fontSize: 14, color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: 20 }}>
             {en ? W.back : '← Atrás'}
           </button>
-          <h2 className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 8px' }}>
+          <h2 data-step-title tabIndex={-1} className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 12px' }}>
             {en ? SERVICE_ROOTS_EN[rootChoice]?.title ?? SERVICE_ROOTS[rootChoice].title : SERVICE_ROOTS[rootChoice].title}
           </h2>
-          <p style={{ fontSize: 15, color: 'var(--cx-muted)', margin: '0 0 32px' }}>{en ? SERVICE_ROOTS_EN[rootChoice]?.subtitle ?? SERVICE_ROOTS[rootChoice].subtitle : SERVICE_ROOTS[rootChoice].subtitle}</p>
-          <div className="cx-plategrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
+          <p style={{ fontSize: 16, color: 'var(--cx-muted)', margin: '0 0 48px' }}>{en ? SERVICE_ROOTS_EN[rootChoice]?.subtitle ?? SERVICE_ROOTS[rootChoice].subtitle : SERVICE_ROOTS[rootChoice].subtitle}</p>
+          <div className="cx-plategrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 24 }}>
             {SERVICE_ROOTS[rootChoice].options.map((o, i) => (
               <button key={o.id}
                 onClick={() => { setSubChoice(o.id); setAnswers({}); setLevel(3); }}
@@ -325,14 +333,13 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
                   border: '1px solid var(--cx-border)', borderRadius: 20,
                   cursor: 'pointer', font: 'inherit', textAlign: 'left',
                 }}>
-                <span className="cx-option-idx" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
                 <span className="cx-option-icon" style={{ color: 'var(--cx-accent)', display: 'flex', marginBottom: 8 }}>
                   <TreeIcon name={o.icon ?? ''} size={22} /><span className="cx-ico-over" aria-hidden="true"><TreeIcon name={o.icon ?? ''} size={22} /></span>
                 </span>
-                <strong style={{ fontSize: 17, fontWeight: 700, color: 'var(--cx-text)', letterSpacing: '-0.01em' }}>{en ? SERVICE_ROOTS_EN[rootChoice]?.options[o.id]?.label ?? o.label : o.label}</strong>
+                <strong style={{ fontSize: 18, fontWeight: 700, color: 'var(--cx-text)', letterSpacing: '-0.01em' }}>{en ? SERVICE_ROOTS_EN[rootChoice]?.options[o.id]?.label ?? o.label : o.label}</strong>
                 {CASE_STUDIES[o.id] && <span className="cx-case-badge">{caseBadge(CASE_STUDIES[o.id], en ? 'en' : 'es')}</span>}
                 {!CASE_STUDIES[o.id] && LIVE_DEMO_IDS.includes(o.id) &&<span className="cx-case-badge">{en ? 'Live demo inside' : 'Con demo en vivo'}</span>}
-                <span style={{ fontSize: 13, color: 'var(--cx-muted)', lineHeight: 1.45 }}>{en ? SERVICE_ROOTS_EN[rootChoice]?.options[o.id]?.desc ?? o.desc : o.desc}</span>
+                <span style={{ fontSize: 15, color: 'var(--cx-muted)', lineHeight: 1.5 }}>{en ? SERVICE_ROOTS_EN[rootChoice]?.options[o.id]?.desc ?? o.desc : o.desc}</span>
               </button>
             ))}
           </div>
@@ -340,8 +347,8 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
       )}
 
       {level === 2 && rootChoice !== 'web-3d' && !SERVICE_ROOTS[rootChoice] && (
-        <div style={{ paddingTop: 60, textAlign: 'center' }}>
-          <h2 className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem,3vw,2.4rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 8px' }}>{en ? W.comingTitle : 'Te cotizo esto personalmente'}</h2>
+        <div data-step className="cx-step" style={{ textAlign: 'center' }}>
+          <h2 data-step-title tabIndex={-1} className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem,3vw,2.4rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 8px' }}>{en ? W.comingTitle : 'Te cotizo esto personalmente'}</h2>
           <p style={{ fontSize: 15, color: 'var(--cx-muted)', margin: '0 auto 40px', maxWidth: 440, lineHeight: 1.5 }}>
             {en ? W.comingSub : 'El cotizador guiado cubre webs con 3D. Para video, imágenes o IA escríbeme directamente y te respondo con una propuesta en menos de 24 h.'}
           </p>
@@ -357,20 +364,20 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
               <span style={{ fontSize: 13, color: 'var(--cx-muted)' }}>{en ? W.comingMail : 'Con referencias si tienes'}</span>
             </a>
           </div>
-          <button onClick={() => setLevel(1)} style={{ marginTop: 20, font: '600 14px inherit', color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer' }}>{en ? W.back : '← Volver'}</button>
+          <button onClick={() => setLevel(1)} className="cx-back" style={{ marginTop: 32, fontFamily: 'inherit', fontWeight: 600, fontSize: 14, color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer' }}>{en ? W.back : '← Volver'}</button>
         </div>
       )}
 
       {/* ═══ NIVEL 2 (web-3d): ¿Qué tipo de experiencia? ═══ */}
       {level === 2 && rootChoice === 'web-3d' && (
-        <div style={{ paddingTop: 40 }}>
+        <div data-step className="cx-step">
           <button onClick={goBack} className="cx-back"
-            style={{ font: '600 14px inherit', color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: 20 }}>{en ? W.back : '← Atrás'}</button>
-          <h2 className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 8px' }}>
+            style={{ fontFamily: 'inherit', fontWeight: 600, fontSize: 14, color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: 20 }}>{en ? W.back : '← Atrás'}</button>
+          <h2 data-step-title tabIndex={-1} className="cx-lt-title" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 12px' }}>
             {en ? W.l2Title : '¿Qué tipo de web con 3D?'}
           </h2>
-          <p style={{ fontSize: 15, color: 'var(--cx-muted)', margin: '0 0 32px' }}>{en ? W.l2Sub : 'No necesitas saber términos técnicos — describe lo que imaginas.'}</p>
-          <div className="cx-plategrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
+          <p style={{ fontSize: 16, color: 'var(--cx-muted)', margin: '0 0 48px' }}>{en ? W.l2Sub : 'No necesitas saber términos técnicos — describe lo que imaginas.'}</p>
+          <div className="cx-plategrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 24 }}>
             {WEB3D_LEVEL2.map((o, i) => {
               const t = optText('__level2', o);
               return (
@@ -383,12 +390,11 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
                     border: '1px solid var(--cx-border)', borderRadius: 20,
                     cursor: 'pointer', font: 'inherit', textAlign: 'left',
                   }}>
-                  <span className="cx-option-idx" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
                   <span className="cx-option-icon" style={{ color: 'var(--cx-accent)', display: 'flex', marginBottom: 8 }}>
                     <TreeIcon name={o.icon ?? ''} size={22} /><span className="cx-ico-over" aria-hidden="true"><TreeIcon name={o.icon ?? ''} size={22} /></span>
                   </span>
-                  <strong style={{ fontSize: 17, fontWeight: 700, color: 'var(--cx-text)', letterSpacing: '-0.01em' }}>{t.label}</strong>
-                  <span style={{ fontSize: 13, color: 'var(--cx-muted)', lineHeight: 1.45 }}>{t.desc}</span>
+                  <strong style={{ fontSize: 18, fontWeight: 700, color: 'var(--cx-text)', letterSpacing: '-0.01em' }}>{t.label}</strong>
+                  <span style={{ fontSize: 15, color: 'var(--cx-muted)', lineHeight: 1.5 }}>{t.desc}</span>
                 </button>
               );
             })}
@@ -398,13 +404,13 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
 
       {/* ═══ NIVEL 3: Preguntas específicas de la rama ═══ */}
       {level === 3 && branch && (
-        <div style={{ paddingTop: 40 }}>
+        <div data-step className="cx-step">
           <button onClick={goBack} className="cx-back"
-            style={{ font: '600 14px inherit', color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: 20 }}>{en ? W.back : '← Atrás'}</button>
-          <h2 className="cx-lt-title" style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 6px' }}>
+            style={{ fontFamily: 'inherit', fontWeight: 600, fontSize: 14, color: 'var(--cx-accent)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: 20 }}>{en ? W.back : '← Atrás'}</button>
+          <h2 data-step-title tabIndex={-1} className="cx-lt-title" style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cx-text)', margin: '0 0 12px' }}>
             {en ? branchEn(branch.id)?.title ?? branch.title : branch.title}
           </h2>
-          <p style={{ fontSize: 15, color: 'var(--cx-muted)', margin: '0 0 36px' }}>
+          <p style={{ fontSize: 16, color: 'var(--cx-muted)', margin: '0 0 56px' }}>
             {en ? branchEn(branch.id)?.subtitle ?? branch.subtitle : branch.subtitle}
           </p>
 
@@ -412,7 +418,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
           {branch.id.startsWith('svc:') && CASE_STUDIES[subChoice] && <Lazy fallback={lazyBox(320)}><CaseStudyView cs={CASE_STUDIES[subChoice]} lang={lang} /></Lazy>}
           {/* ciclo 32: demo en vivo donde ningún caso real encaja (modelo animado, catálogo 3D) */}
           {branch.id.startsWith('svc:') && !CASE_STUDIES[subChoice] && LIVE_DEMO_IDS.includes(subChoice) && <Lazy fallback={lazyBox(320)}><LiveDemoView id={subChoice} lang={en ? 'en' : 'es'} /></Lazy>}
-          <div className="cx-qblock" data-snap data-snap-offset="70" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+          <div className="cx-qblock" data-snap data-snap-offset="70" style={{ display: 'flex', flexDirection: 'column' }}>
             {branch.questions.filter(q => (!q.advanced || showAdvanced) && (!q.showWhen || q.showWhen(answers))).map((q) => (
               <QuestionCard key={q.id} q={q} answers={answers} onAnswer={set} lang={lang} branchId={branch.id} />
             ))}
@@ -423,14 +429,14 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
                 style={{
                   alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 8,
                   padding: '10px 24px', borderRadius: 999,
-                  font: '600 14px inherit', color: 'var(--cx-accent)',
+                  fontFamily: 'inherit', fontWeight: 600, fontSize: 14, color: 'var(--cx-accent)',
                   background: 'none', border: '1px solid var(--cx-accent-border)', cursor: 'pointer',
                 }}>
                 <GearIcon size={16} /> {en ? W.opcionesTecnicas : 'Opciones técnicas'}
               </button>
             )}
-            {/* ciclo 38: visor del precio en vivo (restaurado) — pegado abajo solo dentro de las preguntas */}
-            {priceSlot}
+            {/* ciclo 38: visor del precio en vivo — 2026-12-24: ya no tapa opciones (margen derecho en pantallas anchas, bajo la barra en las demás) */}
+            {priceSlot && <div className="cx-priceslot">{priceSlot}</div>}
           </div>
 
           {/* Ver precio → mapea respuestas a servicios y cotiza */}
@@ -442,10 +448,11 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
               }
               onComplete?.(plan, answers);
             }}
+            className="cx-go"
             style={{
-              marginTop: 32, width: '100%', padding: '16px', borderRadius: 999,
+              marginTop: 56, width: '100%', padding: '16px', borderRadius: 999,
               background: 'var(--cx-accent)', color: 'var(--cx-on-accent)', border: 'none',
-              font: '700 16px inherit', letterSpacing: '-0.01em', cursor: 'pointer',
+              fontFamily: 'inherit', fontWeight: 700, fontSize: 16, letterSpacing: '-0.01em', cursor: 'pointer',
               transition: 'background 0.2s',
             }}
             onMouseEnter={e => e.currentTarget.style.background = 'var(--cx-accent-hover)'}
@@ -453,7 +460,7 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
           >
             {en ? W.verPrecio : 'Ver precio estimado →'}
           </button>
-          <p style={{ fontSize: 12, color: 'var(--cx-faint)', textAlign: 'center', margin: '10px 0 0' }}>
+          <p style={{ fontSize: 14, color: 'var(--cx-faint)', textAlign: 'center', margin: '16px 0 0', lineHeight: 1.5 }}>
             {en ? W.hint : 'Si algo quedó sin responder usamos un valor recomendado — después lo ajustas.'}
           </p>
         </div>
@@ -467,8 +474,8 @@ export function GuidedWizard({ onComplete, onProgress, lang = 'es', homeSignal =
         /* ciclo 12 — móvil: pills de slots del configurador y opciones técnicas
            alcanzan 36px de alto táctil (antes ~27px). */
         @media (max-width: 768px) {
-          button[data-slot-id] { min-height: 36px; }
-          .cx-adv-btn { min-height: 36px; }
+          button[data-slot-id] { min-height: 44px; }
+          .cx-adv-btn { min-height: 44px; }
         }
       `}</style>
     </div>
@@ -500,7 +507,7 @@ export function WizardEditInline({ rootChoice, subChoice, initialAnswers, lang =
           {en ? 'Edit your configurations' : 'Edita tus configuraciones'}
         </strong>
         <button onClick={() => onClose?.()}
-          style={{ font: '600 13px inherit', color: 'var(--cx-muted)', background: 'none', border: 'none', cursor: 'pointer' }}>
+          style={{ fontFamily: 'inherit', fontWeight: 600, fontSize: 14, color: 'var(--cx-muted)', background: 'none', border: 'none', cursor: 'pointer', minHeight: 44, minWidth: 44 }}>
           {en ? 'Close ✕' : 'Cerrar ✕'}
         </button>
       </div>
@@ -513,7 +520,7 @@ export function WizardEditInline({ rootChoice, subChoice, initialAnswers, lang =
         onClick={() => onApply?.(answers)}
         style={{
           padding: '13px', borderRadius: 999, background: 'var(--cx-accent)', color: 'var(--cx-on-accent)', border: 'none',
-          font: '700 15px inherit', cursor: 'pointer',
+          fontFamily: 'inherit', fontWeight: 700, fontSize: 15, cursor: 'pointer',
         }}
         onMouseEnter={e => e.currentTarget.style.background = 'var(--cx-accent-hover)'}
         onMouseLeave={e => e.currentTarget.style.background = 'var(--cx-accent)'}
@@ -530,14 +537,14 @@ function InfoTip({ text }: { text: string }) {
   return (
     <span className="cx-tip" tabIndex={0} role="note" aria-label={text}
       style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', position: 'relative',
-        width: 16, height: 16, borderRadius: '50%', flexShrink: 0,
+        width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
         border: '1px solid var(--cx-border-strong)', color: 'var(--cx-muted)',
-        fontSize: 10, fontWeight: 700, cursor: 'help', userSelect: 'none' }}>
+        fontSize: 14, fontWeight: 700, cursor: 'help', userSelect: 'none' }}>
       ?
       <span className="cx-tip-box" role="tooltip" style={{
-        position: 'absolute', bottom: 'calc(100% + 8px)', right: -8, width: 240, zIndex: 30,
+        position: 'absolute', bottom: 'calc(100% + 8px)', right: -8, width: 'min(280px, 80vw)', zIndex: 30,
         background: 'var(--cx-card-solid)', color: 'var(--cx-text)', border: '1px solid var(--cx-border-strong)',
-        borderRadius: 10, padding: '8px 10px', fontSize: 11, fontWeight: 500, lineHeight: 1.45,
+        borderRadius: 10, padding: '12px 14px', fontSize: 14, fontWeight: 500, lineHeight: 1.5,
         boxShadow: 'var(--cx-shadow-hover)', opacity: 0, visibility: 'hidden', transition: 'opacity .2s',
         pointerEvents: 'none', textAlign: 'left',
       }}>{text}</span>
@@ -568,8 +575,8 @@ function tipFor(q: TreeQuestion, en: boolean): string {
       ? 'The morph illustrates the surface complexity being quoted (sample part).'
       : 'El morph ilustra la complejidad de superficie que se está cotizando (pieza de muestra).',
     finish: en
-      ? 'Real drone with the selected finish applied.'
-      : 'Dron real con el acabado elegido aplicado.',
+      ? 'Real model (HolyBro X500) with the selected finish.'
+      : 'Modelo real (HolyBro X500) con el acabado elegido.',
   };
   const extra = (q.slider?.preview && byPreview[q.slider.preview]) || (q.preview === 'finish' ? byPreview.finish : '') || ex;
   return extra;
@@ -591,17 +598,17 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
       background: 'var(--cx-card)', backdropFilter: 'blur(12px)',
       border: '1px solid var(--cx-border)', borderRadius: 20, padding: 24,
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-        <div style={{ fontSize: 15.5, fontWeight: 600, color: 'var(--cx-text)', flex: 1 }}>{qEn?.question ?? q.question}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12 }}>
+        <div style={{ fontSize: 18, lineHeight: 1.35, fontWeight: 600, color: 'var(--cx-text)', flex: 1 }}>{qEn?.question ?? q.question}</div>
         <InfoTip text={tipFor(q, en) + ((qEn?.help ?? q.help) ? ` ${qEn?.help ?? q.help}` : '')} />
       </div>
-      {(qEn?.help ?? q.help) && <div style={{ fontSize: 13, color: 'var(--cx-muted)', marginBottom: 14, lineHeight: 1.45 }}>{qEn?.help ?? q.help}</div>}
+      {(qEn?.help ?? q.help) && <div style={{ fontSize: 15, color: 'var(--cx-muted)', marginBottom: 20, lineHeight: 1.5 }}>{qEn?.help ?? q.help}</div>}
 
       {/* Ciclo 10: el preview usa un asset temporal — nota profesional aclaratoria */}
       {q.demoAsset && (
         <div style={{
           display: 'flex', alignItems: 'flex-start', gap: 7, marginBottom: 14,
-          fontSize: 12, color: 'var(--cx-muted)', lineHeight: 1.45,
+          fontSize: 14, color: 'var(--cx-muted)', lineHeight: 1.5,
         }}>
           <span style={{ display: 'inline-flex', flexShrink: 0, marginTop: 1 }}>
             <InfoIcon size={14} />
@@ -616,9 +623,6 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
       {q.type === 'cards' && q.preview === 'finish' && (
         <div style={{ marginBottom: 14 }}>
           <LazyModelPreview mode="finish" finish={(typeof current === 'string' && ['simple', 'variado', 'detallado'].includes(current) ? current : 'variado') as 'simple' | 'variado' | 'detallado'} lang={lang} height={290} />
-          <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--cx-muted)', marginTop: 2 }}>
-            {en ? 'Real model (HolyBro X500) with the selected finish' : 'Modelo real (HolyBro X500) con el acabado elegido'}
-          </div>
         </div>
       )}
 
@@ -628,7 +632,7 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
       {/* ciclo 26: asset producido de la opción elegida (cuando exista) */}
       {q.type === 'cards' && (() => { const o = q.options?.find(x => x.id === current && x.visual); return o?.visual ? <MediaVisual v={o.visual} /> : null; })()}
       {q.type === 'cards' && q.options && (
-        <div className="cx-choicegrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
+        <div className="cx-choicegrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 16 }}>
           {q.options.map(o => {
             const t = en
               ? { label: qEn?.options?.[o.id]?.label ?? o.label, desc: qEn?.options?.[o.id]?.desc ?? o.desc }
@@ -655,8 +659,8 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
                   transition: 'border-color 0.2s, background 0.2s',
                 }}>
                 {q.multi && <span className="cx-check" data-on={isOn} aria-hidden="true">{isOn ? '✓' : ''}</span>}
-                <div style={{ fontSize: 15, fontWeight: 600, paddingRight: q.multi ? 26 : 0 }}>{t.label}</div>
-                {t.desc && <div style={{ fontSize: 12, color: 'var(--cx-muted)', marginTop: 2, lineHeight: 1.4 }}>{t.desc}</div>}
+                <div style={{ fontSize: 16, fontWeight: 600, paddingRight: q.multi ? 26 : 0 }}>{t.label}</div>
+                {t.desc && <div style={{ fontSize: 15, color: 'var(--cx-muted)', marginTop: 6, lineHeight: 1.5 }}>{t.desc}</div>}
               </button>
             );
           })}
@@ -688,7 +692,7 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
             return (
               <button key={o.id} onClick={() => onAnswer(q.id, o.id)}
                 style={{
-                  padding: '10px 20px', borderRadius: 999, font: `500 14px inherit`, cursor: 'pointer',
+                  padding: '10px 20px', minHeight: 44, borderRadius: 999, fontFamily: 'inherit', fontWeight: 500, fontSize: 14, cursor: 'pointer',
                   border: current === o.id ? '2px solid var(--cx-accent)' : '1px solid var(--cx-border-strong)',
                   background: current === o.id ? 'var(--cx-accent-soft)' : 'var(--cx-card-solid)', color: 'var(--cx-text)',
                 }}>{label}</button>
@@ -717,21 +721,21 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
         </div>
       )}
       {/* ciclo 25: solo se muestra si hay detalles técnicos que de verdad mueven el precio */}
-      {(q.advancedOptions || []).length > 0 && <details style={{ marginTop: 12 }}>
-        <summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--cx-faint)', listStyle: 'none', userSelect: 'none' }}>
+      {(q.advancedOptions || []).length > 0 && <details style={{ marginTop: 16 }}>
+        <summary style={{ cursor: 'pointer', fontSize: 14, color: 'var(--cx-muted)', listStyle: 'none', userSelect: 'none', display: 'flex', alignItems: 'center', minHeight: 44 }}>
           {en ? EN.wizard.detalles : '+ Detalles técnicos (opcional)'}
         </summary>
-        <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--cx-soft)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ marginTop: 8, paddingTop: 16, borderTop: '1px dashed var(--cx-soft)', display: 'flex', flexDirection: 'column', gap: 24 }}>
           {(q.advancedOptions || []).map((adv) => {
             const aEn = en ? qEn?.advanced?.[adv.id] : undefined;
             return (
               <div key={adv.id}>
-                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--cx-muted)' }}>{aEn?.label ?? adv.label}</div>
-                {(aEn?.help ?? adv.help) && <div style={{ fontSize: 11, color: 'var(--cx-faint)', marginBottom: 4 }}>{aEn?.help ?? adv.help}</div>}
+                <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--cx-muted)', marginBottom: 4 }}>{aEn?.label ?? adv.label}</div>
+                {(aEn?.help ?? adv.help) && <div style={{ fontSize: 14, color: 'var(--cx-faint)', marginBottom: 8 }}>{aEn?.help ?? adv.help}</div>}
                 {adv.type === 'select' && adv.options && (
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {adv.options.map((o) => (
-                      <button key={o.id} onClick={() => onAnswer(adv.id, o.id)} className="cx-adv-btn" style={{ padding: '5px 12px', borderRadius: 8, font: '400 12px inherit', cursor: 'pointer', border: answers[adv.id] === o.id ? '1.5px solid var(--cx-accent)' : '1px solid var(--cx-border)', background: answers[adv.id] === o.id ? 'var(--cx-accent-soft)' : 'var(--cx-tile)', color: answers[adv.id] === o.id ? 'var(--cx-accent)' : 'var(--cx-muted)' }}>{aEn?.options?.[o.id] ?? o.label}</button>
+                      <button key={o.id} onClick={() => onAnswer(adv.id, o.id)} className="cx-adv-btn" style={{ padding: '10px 14px', minHeight: 44, borderRadius: 8, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', border: answers[adv.id] === o.id ? '1.5px solid var(--cx-accent)' : '1px solid var(--cx-border)', background: answers[adv.id] === o.id ? 'var(--cx-accent-soft)' : 'var(--cx-tile)', color: answers[adv.id] === o.id ? 'var(--cx-accent)' : 'var(--cx-muted)' }}>{aEn?.options?.[o.id] ?? o.label}</button>
                     ))}
                   </div>
                 )}
@@ -739,12 +743,12 @@ function QuestionCard({ q, answers, onAnswer, lang, branchId, compact = false }:
                   const av = answers[adv.id];
                   const shownAdv = typeof av === 'number' ? av : adv.defaultFrom?.(answers) ?? adv.defaultValue ?? adv.min ?? 1;
                   return (<>
-                    <div style={{ font: '600 13px var(--cx-mono, monospace)', color: 'var(--cx-accent)' }}>{shownAdv}{adv.unit ? ` ${unitLabel(Number(shownAdv), adv.unit)}` : ''}</div>
+                    <div style={{ font: '600 14px var(--cx-mono, monospace)', color: 'var(--cx-accent)' }}>{shownAdv}{adv.unit ? ` ${unitLabel(Number(shownAdv), adv.unit)}` : ''}</div>
                     <input type='range' min={adv.min || 1} max={adv.max || 5} step={adv.step || 1}
                       value={typeof av === 'number' ? av : adv.defaultFrom?.(answers) ?? adv.defaultValue ?? adv.min ?? 1}
                       onChange={e => onAnswer(adv.id, Number(e.target.value))}
                       aria-label={aEn?.label ?? adv.label}
-                      style={{ width: '100%', height: 4, accentColor: 'var(--cx-accent)' }} />
+                      style={{ width: '100%', height: 44, margin: 0, accentColor: 'var(--cx-accent)' }} />
                   </>);
                 })()}
               </div>
@@ -771,7 +775,6 @@ function SliderWithPreview({ branchId, questionId, label, config, value, onChang
     on: VARIANT_SLOTS.map((_, i) => defaultSlotOn(i)),
     colors: { ...SLOT_DEFAULT_COLORS },
   });
-  const tierHint = config.tierMap?.find(t => value <= t.max)?.tier ?? '';
   const preview = config.preview;
   const continuous = config.continuous === true;
   const shown = continuous ? Math.round(value * 10) / 10 : value;
@@ -843,7 +846,7 @@ function SliderWithPreview({ branchId, questionId, label, config, value, onChang
             variantSlots={mode === 'variants' ? slots : undefined} estilo={value} lang={lang}
             height={290} />
           {mode !== 'variants' && (
-            <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--cx-muted)', marginTop: 2 }}>{caption}</div>
+            <div style={{ textAlign: 'center', fontSize: 14, color: 'var(--cx-muted)', marginTop: 8, lineHeight: 1.5 }}>{caption}</div>
           )}
         </div>
       )}
@@ -859,12 +862,8 @@ function SliderWithPreview({ branchId, questionId, label, config, value, onChang
           {shown}{config.preview === 'assembly' && value >= config.max ? '+' : ''}
           <span style={{ fontSize: 14, color: 'var(--cx-muted)', fontWeight: 400, marginLeft: 6 }}>{unitLabel(shown, unit)}</span>
         </strong>
-        {tierHint && (
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cx-accent)', background: 'var(--cx-accent-soft)', padding: '2px 10px', borderRadius: 6 }}>
-            {tierHint}
-          </span>
-        )}
       </div>
+      {/* 2026-12-24: la marca suelta de nivel («L») se retiró; el nivel se muestra en la pantalla de precio */}
 
       {/* Track — con puntos de snapping visibles en los sliders continuos */}
       {/* hit-area generosa (±14px): con la pista de 6px el arrastre empezaba
@@ -913,7 +912,7 @@ function SliderWithPreview({ branchId, questionId, label, config, value, onChang
       </div>
 
       {/* Labels min/max — ciclo 10: el máximo del assembly se muestra "50+" */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--cx-faint)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--cx-faint)' }}>
         <span>{config.min} {unitLabel(config.min, unit)}</span>
         <span>{config.preview === 'assembly' ? `${config.max}+` : config.max} {unit}</span>
       </div>
@@ -973,7 +972,7 @@ function VariantSlotsPanel({ value, lang, slots, setSlots }: {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontSize: 12.5, color: 'var(--cx-accent)', fontWeight: 600, textAlign: 'center' }}>
+      <div style={{ fontSize: 14, color: 'var(--cx-accent)', fontWeight: 600, textAlign: 'center' }}>
         {en ? 'Each option is a real capability your customer can toggle' : 'Cada opción es una capacidad real que tu cliente puede encender o apagar'}
       </div>
 
@@ -989,8 +988,8 @@ function VariantSlotsPanel({ value, lang, slots, setSlots }: {
               onClick={() => toggleSlot(i)}
               title={active ? (en ? 'Turn off' : 'Apagar') : (en ? 'Turn on' : 'Encender')}
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600,
-                padding: '5px 12px', borderRadius: 999, cursor: 'pointer', font: 'inherit',
+                display: 'inline-flex', alignItems: 'center', gap: 6, font: 'inherit', fontSize: 14, fontWeight: 600,
+                padding: '8px 14px', minHeight: 44, borderRadius: 999, cursor: 'pointer',
                 border: active ? '1.5px solid var(--cx-accent)' : '1px solid var(--cx-border-strong)',
                 background: active ? 'var(--cx-accent-soft)' : 'var(--cx-card-solid)',
                 color: active ? 'var(--cx-accent)' : 'var(--cx-muted)',
@@ -1010,7 +1009,7 @@ function VariantSlotsPanel({ value, lang, slots, setSlots }: {
         {N > VARIANT_SLOTS.length && (
           <span title={en ? 'Quoted as additional variants' : 'Se cotizan como variantes adicionales'}
             style={{
-              display: 'inline-flex', alignItems: 'center', fontSize: 12, fontWeight: 700,
+              display: 'inline-flex', alignItems: 'center', fontSize: 14, fontWeight: 700,
               padding: '5px 12px', borderRadius: 999,
               border: '1px dashed var(--cx-border-strong)', color: 'var(--cx-faint)', cursor: 'default',
             }}>
@@ -1019,7 +1018,7 @@ function VariantSlotsPanel({ value, lang, slots, setSlots }: {
         )}
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--cx-muted)', marginTop: 2 }}>
+      <div style={{ textAlign: 'center', fontSize: 14, lineHeight: 1.5, color: 'var(--cx-muted)', marginTop: 4 }}>
         {en
           ? 'Each variant adds a real capability to the configurator; extras are quoted as additional variants.'
           : 'Cada variante añade una capacidad real al configurador; las extra se cotizan como variantes adicionales.'}

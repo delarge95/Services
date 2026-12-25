@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { CONTACT_EMAIL } from '../../lib/services/share';
 import { BRAND } from '../../data/services/branding';
 import { EN } from '../../data/services/i18n';
@@ -12,10 +13,14 @@ export const WA_GREEN = '#0f7a40';
 /**
  * S1+S5: CTA post-presupuesto sin dead-end.
  * WhatsApp/email con resumen prellenado · copiar enlace compartible · imprimir/PDF.
+ * 2026-12-24: UN botón principal (WhatsApp); «Recibir por correo» despliega el correo y el formulario (`mailPanel`);
+ * copiar y PDF quedan como enlaces discretos.
  * `quoteId` (opcional; por defecto el id de `formal`) viaja en el asunto y al final del mensaje.
  */
-export function QuoteCta({ summary, url, lang = 'es', formal = null, quoteId }: { summary: string; url: string; lang?: Lang; formal?: FormalQuote | null; quoteId?: string }) {
+export function QuoteCta({ summary, url, lang = 'es', formal = null, quoteId, mailPanel = null }: { summary: string; url: string; lang?: Lang; formal?: FormalQuote | null; quoteId?: string; mailPanel?: ReactNode }) {
   const [feedback, setFeedback] = useState('');
+  const [mailOpen, setMailOpen] = useState(false);
+  const mailId = useId();
   const en = lang === 'en';
 
   const copy = async (text: string, msg: string) => {
@@ -36,29 +41,32 @@ export function QuoteCta({ summary, url, lang = 'es', formal = null, quoteId }: 
   const mailSubject = formal ? encodeURIComponent(`${en ? 'Quote' : 'Cotización'} ${formal.id} — ${formal.main.name}`) : subject;
   const mailto = `mailto:${CONTACT_EMAIL}?subject=${mailSubject}&body=${encodeURIComponent(withRef(formal ? formalText(formal, 'email') : summary))}`;
   const whatsapp = `https://wa.me/${BRAND.whatsappNumber}?text=${encodeURIComponent(withRef(formal ? formalText(formal, 'whatsapp') : summary))}`;
-  const btn = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', padding: '10px 14px', minHeight: 44 /* 2026-11-16: objetivo táctil ≥ 44 px (antes 40) */, borderRadius: 0, font: 'inherit', fontSize: 13, fontWeight: 600, textDecoration: 'none', cursor: 'pointer', background: 'transparent', color: 'var(--cx-text)', border: '1px solid var(--cx-border-strong)' } as const;
 
   return (
-    <div className="cx-cta" style={{ marginTop: 12 }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <a href={whatsapp} target="_blank" rel="noreferrer"
-          style={{ ...btn, background: WA_GREEN, color: '#fff', border: `1px solid ${WA_GREEN}` }}>
-          {en ? EN.cta.whatsapp : 'Enviar por WhatsApp'}
-        </a>
-        <a href={mailto} style={btn}>
-          {en ? EN.cta.email : 'Enviar por email'}
-        </a>
-        <button type="button" onClick={() => copy(url, en ? EN.cta.copyOk : '✓ Enlace copiado: puedes pegarlo para compartir esta cotización exacta.')} style={btn}>
+    <div className="cx-cta">
+      <a href={whatsapp} target="_blank" rel="noreferrer" className="cx-cta-main" style={{ background: WA_GREEN, color: '#fff' }}>
+        {en ? EN.cta.whatsapp : 'Enviar por WhatsApp'}
+      </a>
+      <p className="cx-cta-note">
+        {en ? EN.cta.promise : 'Respuesta en menos de 24 h · Sin compromiso · Tus referencias/archivos los envías después si quieres.'}
+      </p>
+      <button type="button" className="cx-cta-second" aria-expanded={mailOpen} aria-controls={mailId} onClick={() => setMailOpen((o) => !o)}>
+        {en ? 'Get it by email' : 'Recibir por correo'}
+      </button>
+      {/* siempre montado (hidden): lo escrito en el formulario no se pierde al plegar */}
+      <div id={mailId} className="cx-cta-mail" hidden={!mailOpen}>
+        <a href={mailto} className="cx-cta-link">{en ? EN.cta.email : 'Enviar por email'}</a>
+        {mailPanel}
+      </div>
+      <div className="cx-cta-links">
+        <button type="button" className="cx-cta-link" onClick={() => copy(url, en ? EN.cta.copyOk : '✓ Enlace copiado: puedes pegarlo para compartir esta cotización exacta.')}>
           {en ? EN.cta.copy : 'Copiar enlace'}
         </button>
-        <button type="button" onClick={() => (formal ? printFormal(formal) : window.print())} style={btn}>
+        <button type="button" className="cx-cta-link" onClick={() => (formal ? printFormal(formal) : window.print())}>
           {en ? 'PDF quote' : 'Cotización en PDF'}
         </button>
       </div>
-      <p role="status" aria-live="polite" style={{ minHeight: 0, margin: feedback ? '6px 0 0' : 0, fontSize: 12.5, color: 'var(--cx-signal)' }}>{feedback}</p>
-      <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--cx-muted)', lineHeight: 1.4 }}>
-        {en ? EN.cta.promise : 'Respuesta en menos de 24 h · Sin compromiso · Tus referencias/archivos los envías después si quieres.'}
-      </p>
+      <p role="status" aria-live="polite" style={{ margin: feedback ? '8px 0 0' : 0, fontSize: 14, textAlign: 'center', color: 'var(--cx-signal)' }}>{feedback}</p>
     </div>
   );
 }
